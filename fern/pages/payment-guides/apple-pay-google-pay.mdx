@@ -1,0 +1,87 @@
+---
+title: "Accept Apple Pay and Google Pay"
+---
+
+This guide walks through the Apple Pay and Google Pay samples in the PayPal v6 Web SDK sample integration, including Apple Pay with vault and the Google Pay 3DS example.
+
+## Prerequisites
+
+Wallet payments need a little more setup than a PayPal button, so it's worth getting this right first. Here's what you'll need.
+
+**PayPal sandbox app with Apple Pay enabled.** In the PayPal developer dashboard, create a Merchant app on a Sandbox account. Then enable **Features** -> **Accept payments** -> **Apple Pay** and click **Save Changes**. Note the Client ID and Secret for your `.env` file.
+
+**Credentials in `.env`.** The samples read `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`.
+
+**A running backend.** Start the Node server from `server/node` with `npm install` and `npm start`. It listens on port 8080.
+
+```bash
+cd server/node
+npm install
+npm start
+```
+
+**For Apple Pay specifically:**
+
+- An Apple Developer Program membership. Without one, you can open the pay sheet by clicking the button, but you can't process payments.
+- An Apple sandbox tester account, signed in on your Apple device with a test card added to Wallet. Don't enable two-factor authentication on the tester account.
+- An HTTPS origin. Apple Pay only works over HTTPS, so the sample uses an ngrok tunnel to your local server.
+- Safari on a supported Apple device, plus Apple Pay merchant and domain setup for your testing domain.
+
+**For Google Pay:** the React sample says the demo needs Chrome or another supported browser. The excerpt of that list was cut off, so check the sample's README for the full requirements.
+
+## Apple Pay session
+
+The Apple Pay sample follows three steps: initialize the PayPal Web SDK with the Apple Pay component, configure the Apple Pay payment request, then handle merchant validation and payment authorization.
+
+Here's how the pieces fit together:
+
+1. Load Apple's JS SDK in your page. The React sample does this in `index.html`.
+
+   ```html
+   <script
+     crossorigin
+     src="https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js"
+   ></script>
+   ```
+
+2. Load the `applepay-payments` component. It provides the Apple Pay button and one-time payment session support. In the React sample, you list it in the `components` prop of `PayPalProvider`.
+
+3. Create the session with `createApplePayOneTimePaymentSession`, which the client samples use after `window.paypal.createInstance`. `client`
+
+4. Create the order on your server. The sample backend exposes `POST /paypal-api/checkout/orders/create-order-for-one-time-payment` and `POST /paypal-api/checkout/orders/:orderId/capture` for this. The client demos call these `/paypal-api` routes to create and capture orders.
+
+## Apple Pay with vault
+
+If you want to store the buyer's payment method during an Apple Pay purchase, the sample server has a dedicated route for it: `POST /paypal-api/checkout/orders/create-order-for-apple-pay-one-time-payment-with-vault`.
+
+The order handlers in that file build carts from the sample product catalog. They accept an optional `currencyCode`, which defaults to `USD`, and an optional `vaultId`.
+
+The excerpt of that file stops before the Apple Pay vault handler, so check the handler itself for the exact vault instructions it sends to PayPal.
+
+## Google Pay flow
+
+Google Pay uses the `googlepay-payments` component, which provides the Google Pay button and one-time payment session support. Add it to the components you load, just as you do for `applepay-payments`.
+
+The React sample's `PayPalProvider` loads both wallet components alongside the others. It also creates the SDK instance with your `clientId` and makes it available to child components.
+
+```tsx
+<PayPalProvider
+  clientId={clientId}
+  components={[
+    "paypal-payments",
+    "applepay-payments",
+    "googlepay-payments",
+  ]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+The order is created and captured through the server's `/paypal-api` routes, as with the other client samples. `client`
+
+## Google Pay 3DS (example-only capture logic)
+
+The Google Pay 3DS sample explicitly says its capture-on-result logic is an example only. Use it to see how the flow fits together, but make your own decision about when and how your server captures after authentication. `client`
+
+For the server side of 3DS, the backend has `POST /paypal-api/checkout/orders/create-order-for-card-one-time-payment-with-3ds`. Whether the Google Pay sample uses that exact route isn't shown in the material here.

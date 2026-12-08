@@ -1,0 +1,70 @@
+---
+title: "Checking eligible payment methods"
+---
+
+This page explains how to use findEligibleMethods to decide which payment buttons to show a buyer, and how the sample server and client fit together.
+
+## Why check eligibility
+
+Not every buyer can use every payment method. The samples cover PayPal, Venmo, cards, Apple Pay, Google Pay, Fastlane, subscriptions and many local payment methods, and each one has its own requirements.
+
+Asking first means you only show buttons the buyer can actually use. That keeps checkout from dead-ending on a button that won't work.
+
+Some constraints are easy to see in the samples. Apple Pay needs Safari on a supported Apple device and an HTTPS origin. The local payment method samples use sandbox buyer countries and currencies specific to each method, such as Australia and `AUD` for Afterpay.
+
+## Calling the sample eligibility route
+
+The sample Express server exposes `POST /paypal-api/payments/find-eligible-methods`.
+
+The handler is small. It passes the request body straight through to a `findEligibleMethods` function in the server's custom API endpoints, along with the caller's `user-agent` header. It then returns the result as JSON with a `200` status.
+
+```ts
+export async function findEligibleMethodsRouteHandler(
+  request: Request,
+  response: Response,
+) {
+  const result = await findEligibleMethods({
+    body: request.body,
+    userAgent: z.string().parse(request.get("user-agent")),
+  });
+
+  response.status(200).json(result);
+}
+```
+
+The `user-agent` header is validated as a string, so send the request from a browser or a client that sets one.
+
+The shown excerpt doesn't include the request body fields or the response shape. Check the `findEligibleMethods` implementation in `customApiEndpoints` for those details.
+
+## Calling findEligibleMethods in the browser
+
+In the browser, you work with the SDK instance you create with `window.paypal.createInstance`. The client samples list `findEligibleMethods` alongside the session-creation methods they use.
+
+Before you call it, make sure the SDK is loaded with the components you plan to offer. In the React sample, `PayPalProvider` loads the component scripts you list in its `components` prop, such as `paypal-payments`, `venmo-payments`, `applepay-payments` and `googlepay-payments`.
+
+The excerpts I was given don't show the exact arguments or return value of the browser call. Open one of the per-payment-method sample apps under `client` to see it in context.
+
+## Rendering buttons from the result
+
+Once you know which methods are eligible, render only those buttons, then create the matching session when the buyer clicks.
+
+The local payment methods guide gives you the pieces to connect. Each method has an eligibility key, an SDK component and a session method.
+
+| Payment method | SDK component | Eligibility key | Session method |
+| -------------- | ------------- | --------------- | -------------- |
+| Afterpay | `afterpay-payments` | `afterpay` | `createAfterpayOneTimePaymentSession` |
+| Alipay | `alipay-payments` | `alipay` | `createAlipayOneTimePaymentSession` |
+| BLIK | `blik-payments` | `blik` | `createBlikOneTimePaymentSession` |
+| iDEAL | `ideal-payments` | `ideal` | `createIdealOneTimePaymentSession` |
+
+
+
+The pattern is simple:
+
+1. Look up the eligibility key for each method you want to offer.
+2. Show a button only when that method comes back as eligible.
+3. When the buyer clicks, call the method's session function to start the payment.
+
+The full table in the guide has many more methods and follows the same structure.
+
+Eligibility isn't the only gate. A button you do show can still depend on the environment, like Apple Pay needing Safari and HTTPS.

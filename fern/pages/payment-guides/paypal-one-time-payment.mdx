@@ -1,0 +1,82 @@
+---
+title: "Accept a PayPal one-time payment"
+---
+
+This guide shows how to build a PayPal checkout that creates an order on your server, lets the buyer approve it, and captures the payment, using either a popup or a redirect.
+
+## Flow overview
+
+A one-time payment is a short conversation between your browser code, your server, and PayPal. Knowing who does what up front makes the later steps much easier to follow.
+
+1. The browser asks your server for a browser-safe client ID and client token, through `GET /paypal-api/auth/browser-safe-client-id` and `GET /paypal-api/auth/browser-safe-client-token`.
+2. The browser creates an SDK instance with `window.paypal.createInstance`.
+3. The browser creates a PayPal session with `createPayPalOneTimePaymentSession`.
+4. When the buyer clicks, your client asks the server to create an order, and the server calls PayPal.
+5. After the buyer approves, your client asks the server to capture the order with `POST /paypal-api/checkout/orders/:orderId/capture`.
+
+Why keep order creation and capture on the server? Your PayPal Client ID and Secret live in the server's `.env` file as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`, and browsers only ever see the browser-safe values.
+
+The PayPal and Pay Later buttons come from the `paypal-payments` SDK component.
+
+<Note>
+The excerpts for this page don't include the client-side PayPal sample code line by line. For the exact session callbacks, open the PayPal app in the `client` folder of the repository. The sections below stick to what the server code and the source summaries show.
+</Note>
+
+## Create the order on the server
+
+Your server creates the order, so the amount can't be tampered with in the browser. The sample server uses the PayPal Server SDK's `OrdersController` to do it.
+
+For a popup flow, call `POST /paypal-api/checkout/orders/create-order-for-one-time-payment`.
+
+The request body is validated with a schema, and every field has a sensible default, so even an empty body works.
+
+- `cart`: a list of `sku` and `quantity` pairs. The SKU must exist in the product catalog, and quantity is an integer from 1 to 10. If you leave it out, the sample uses a default cart of two products.
+- `intent`: defaults to capture.
+- `currencyCode`: a three-letter code, defaulting to `USD`.
+- `processingInstruction`, `returnUrl`, `cancelUrl` and `vaultId`: all optional.
+
+The server never trusts a price from the client. It looks up each SKU's price in the catalog, multiplies by quantity, and builds the line items and the total itself.
+
+Here's a quick way to try the route against the local server, which runs on port 8080 in the sample:
+
+```bash
+curl -X POST http://localhost:8080/paypal-api/checkout/orders/create-order-for-one-time-payment \
+  -H "Content-Type: application/json" \
+  -d '{"currencyCode": "USD"}'
+```
+
+The server creates the order with a fresh request ID and `return=minimal`, then passes PayPal's status code and result straight back to the browser.
+
+## Create the payment session
+
+With the SDK loaded, you create the SDK instance first and then the PayPal session from it. The public surface of the client samples is `window.paypal.createInstance`, followed by `createPayPalOneTimePaymentSession`.
+
+If you'd like to check which payment methods a buyer can use before showing a button, the SDK offers `findEligibleMethods`, and the server exposes `POST /paypal-api/payments/find-eligible-methods`.
+
+If you're building in React, `PayPalProvider` from `@paypal/react-paypal-js` loads the SDK scripts and creates the instance for you. You give it your `clientId` and a `components` list that includes `paypal-payments`.
+
+## Handle approval and capture
+
+Approval is the moment the buyer says yes in PayPal. Nothing is charged until you capture, so this step matters.
+
+Once the buyer approves, have your client call `POST /paypal-api/checkout/orders/:orderId/capture` with the order ID.
+
+If you want to check an order's state first, `GET /paypal-api/checkout/orders/:orderId` fetches it.
+
+## Redirect variant
+
+Some buyers or pages work better with a full-page redirect than a popup. For that, the server has a separate route: `POST /paypal-api/checkout/orders/create-order-for-paypal-one-time-payment-with-redirect`.
+
+The sample's PayPal-specific order handler adds a PayPal payment source with an experience context, so PayPal knows where to send the buyer afterward. It sets:
+
+- `returnUrl` and `cancelUrl`, taken from the request body if you send them. Otherwise the handler falls back to the request's `referer` header, and then to placeholder `example.com` URLs.
+- A user action of Continue.
+- A shipping preference of No Shipping.
+
+Send your own `returnUrl` and `cancelUrl` for a real site, so buyers land on the pages you intend.
+
+## Add shipping
+
+If you need to collect or pass shipping details, use the dedicated route `POST /paypal-api/checkout/orders/create-order-for-one-time-payment-with-shipping` in place of the basic create-order route.
+
+The shipping fields that route accepts weren't part of the excerpt for this page, so check the handler in before you wire up your client. Everything else, including session creation and capture, works the same way.

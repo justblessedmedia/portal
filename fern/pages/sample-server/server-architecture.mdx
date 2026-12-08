@@ -1,0 +1,80 @@
+---
+title: "Sample server architecture"
+---
+
+This page explains how the Express sample server is organized, how it serves the client apps, and how it wraps the PayPal Server SDK.
+
+## Structure
+
+The server lives in `server/node`. It's a small Express app that does two jobs: it exposes API endpoints that wrap the PayPal Server SDK, and it serves the HTML examples from the client directory.
+
+Knowing that split helps you find your way around. Here's how the pieces fit together:
+
+- `src/server.ts` is the entry point. It builds the Express app, registers middleware and routes, and starts listening.
+- `src/routes/index.ts` creates an Express `Router` and registers every `/paypal-api` route.
+- `src/productCatalog.ts` holds the product catalog that maps SKUs to prices.
+- The middleware folder contains an error handler and a Cross-Origin-Opener-Policy middleware, both imported by `server.ts`.
+
+In `server.ts`, middleware is applied in this order: the Cross-Origin-Opener-Policy middleware, `cors()`, `express.json()`, then the routes, then the static directories. The error middleware is registered last.
+
+The package is a private TypeScript project that depends on Express, `@paypal/paypal-server-sdk`, `cors`, `zod` and `@dotenvx/dotenvx`.
+
+## Route handlers
+
+Each route in `routes/index.ts` maps an HTTP method and path to a named handler function. The handlers are grouped into files by topic, so it's easy to jump to the one you need.
+
+| Area | Handler module | Routes |
+| --- | --- | --- |
+| Auth | `authRouteHandler` | `GET /paypal-api/auth/browser-safe-client-token`, `GET /paypal-api/auth/browser-safe-client-id` |
+| Orders | `ordersRouteHandler` | Several `POST /paypal-api/checkout/orders/create-order-for-...` routes, `GET /paypal-api/checkout/orders/:orderId`, `POST .../:orderId/capture`, `POST .../:orderId/capture-ach-wallet` |
+| Vault | `vaultRouteHandler` | `POST /paypal-api/vault/create-setup-token-for-paypal-save-payment`, `POST /paypal-api/vault/create-setup-token-for-card-save-payment`, `POST /paypal-api/vault/payment-token/create` |
+| Subscriptions | `subscriptionsRouteHandler` | `POST /paypal-api/billing/create-subscription` |
+| Eligibility | `findEligibleMethodsRouteHandler` | `POST /paypal-api/payments/find-eligible-methods` |
+| Products | `productsRouteHandler` | `GET /paypal-api/products` |
+
+
+
+The order routes cover the variations the client demos need: a plain one-time payment, PayPal with redirect, PayPal with vault, saved payment methods, Apple Pay with vault, shipping, a card with a single-use token, and a card with 3D Secure.
+
+The two auth routes give the browser what it needs to start the SDK. The client token route returns a short-lived token, and the client ID route returns the static Client ID from the `.env` file so that file stays the single source of truth.
+
+The products route is worth a look. The server keeps the catalog of SKUs and prices, and the one-time payment route calculates the total from SKUs in the cart. That way the client can't manipulate prices.
+
+## Static serving
+
+The server also hosts the sample front ends, so you only run one process.
+
+- `/client` serves static files from `CLIENT_STATIC_DIRECTORY`. If that environment variable isn't set, it defaults to the repository's `client` folder, three levels up from `src`.
+- `/.well-known` serves static files from `WELL_KNOWN_STATIC_DIRECTORY`, which defaults to the repository's `.well-known` folder.
+- `GET /` redirects to `/client/index.html`, the entry point for the examples.
+
+The server listens on `PORT` (default `8080`) and `HOSTNAME` (default `localhost`).
+
+If you set `NGROK_AUTHTOKEN`, the server also opens an ngrok tunnel on startup and logs its URL. That's handy when you need HTTPS. If you leave it unset, the tunnel step is skipped.
+
+To try it, run these from `server/node`, then open `http://localhost:8080`:
+
+```bash
+npm install
+npm start
+```
+
+The `start` script loads `../../.env` with dotenvx and runs `src/server.ts` with `tsx --watch`.
+
+## PayPal Server SDK usage
+
+The API routes are thin wrappers around the [PayPal Server SDK](https://developer.paypal.com/serversdk/typescript/getting-started/how-to-get-started), which the server depends on as `@paypal/paypal-server-sdk`. They cover authorization, order management, subscriptions, the vault and more.
+
+Keeping these calls on the server means your sandbox Client ID and Secret stay out of the browser. The browser only receives a client ID and a short-lived client token.
+
+I only saw the start of the handler implementations, so this page doesn't walk through their SDK calls line by line. Open the handler files under `server/node/src/routes` to see exactly how each one calls the SDK.
+
+## Choosing a server implementation
+
+This repository provides the Node.js Express implementation under `server/node`.
+
+For development, `npm start` runs the TypeScript source directly with `tsx --watch`. For a built version, `npm run build` compiles with `tsc` into `dist`, and `npm run start-production` runs `dist/src/server.js` with `NODE_ENV=production`.
+
+If you're building your own backend in another language, you can use the route list above as the contract the client demos expect. The paths and the browser-facing responses are what matter.
+
+One thing to keep in mind: the sample's own routes show no caller authentication, so treat this as reference code for the sandbox rather than something to deploy as is.

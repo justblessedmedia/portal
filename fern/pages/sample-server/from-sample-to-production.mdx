@@ -1,0 +1,68 @@
+---
+title: "From sample to production"
+---
+
+This guide lists what to add or change before you adapt the sample Express server for real use, including route protection, error handling, secrets and hardcoded values.
+
+The sample server is a great starting point. It's meant to teach you the v6 Web SDK flow, so a few things a production service needs aren't there yet. Here's what to look at first.
+
+## Sample limitations
+
+Knowing what the sample leaves out tells you where to spend your effort. Here's what the code shows:
+
+- Every `/paypal-api` route is registered directly on the router. No authentication or authorization step sits in front of any of them.
+- The app calls `cors()` with no options and serves the demo client files from the same process.
+- The server is built to run the sample integrations locally. It starts on `localhost:8080` unless you set `PORT` or `HOSTNAME`.
+- It can open an optional ngrok tunnel when `NGROK_AUTHTOKEN` is set. That's a development convenience, not something to carry into production.
+
+## Protect the routes
+
+This is the biggest gap, so start here. Anyone who can reach the server can call routes that create orders, capture orders, create vault setup tokens and payment tokens, and create subscriptions.
+
+The sample's router is a plain Express `Router`, and the app wires it in with `app.use(routes)`. Caller authentication would go in front of those handlers.
+
+Two routes are meant to be called from the browser: the client token route and the client ID route. They hand out a browser-safe token and the static Client ID.
+
+The client token is short-lived. The sample response shows `"expiresIn": "900"`.
+
+Also revisit the open `cors()` call in `server.ts`, since it applies to every route.
+
+## Error handling
+
+The app registers an `errorMiddleware` as the last middleware, after the routes and static handlers. That's the place to decide what your callers see when a PayPal call fails.
+
+Read `server/node/src/middleware/errorMiddleware.ts` before you reuse it. Its contents aren't covered here, so check what it returns to callers and what it logs.
+
+The ngrok setup in the same file catches errors and logs them with `console.error`. That's the sample's only logging style that's visible here.
+
+## Secrets and environment
+
+Your Client ID and Secret are the keys to your PayPal account, so keep them out of source control and out of the browser.
+
+- The server reads `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET` from a `.env` file that you create by copying `.env.sample`.
+- The `start` script loads that file with `dotenvx run -f ../../.env`.
+- Only the Client ID, through the client ID route, and a short-lived client token are returned to the browser. The Secret stays on the server.
+- For a production-style run, the package defines `build` (`tsc`) and `start-production`. The latter runs `NODE_ENV=production node dist/src/server.js`, with no file watcher.
+
+How you inject secrets in production is up to your platform. Note that `start-production` doesn't load the `.env` file itself, unlike `start`.
+
+## Replace hardcoded values
+
+Some values are baked in for the demos. Swap them for your own data:
+
+- **Product catalog.** Prices come from a catalog in `src/productCatalog.ts`, keyed by SKU. The server calculates the total from it so the client can't change prices. Replace the sample SKUs with your real catalog or database.
+- **Currency and amounts.** The basic one-time payment route uses USD with a fixed amount unless the request body supplies a `cart` and `currencyCode`.
+- **Redirect URLs.** The redirect order route sets return and cancel URLs for the full-page redirect flow. Check them against your own site.
+- **Hostname, port and static directories.** These come from `HOSTNAME`, `PORT`, `CLIENT_STATIC_DIRECTORY` and `WELL_KNOWN_STATIC_DIRECTORY`, with local defaults.
+
+## Testing in sandbox
+
+Test in sandbox before you move anywhere near live payments.
+
+1. Create a sandbox application in the PayPal Developer Dashboard to get a Client ID and Secret.
+2. Put them in `.env` as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`.
+3. Run `npm start` in `server/node` and open `http://localhost:8080`.
+
+The server package also gives you tooling to test your changes: `npm test` runs Vitest, and `npm run lint` runs ESLint plus a TypeScript typecheck. `supertest` is in the dev dependencies.
+
+The environment variable names are sandbox-specific. How to switch the server to live credentials isn't shown in the sources.

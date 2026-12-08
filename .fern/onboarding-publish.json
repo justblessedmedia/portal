@@ -1,0 +1,10 @@
+{
+  "desiredContentHash": "270b18f5f0473eb8611abb5e2444fe80d0f1677277f2195beb4e81a8918fafdf",
+  "docsUrl": "https://just-blessed-media-s-team.docs.buildwithfern.com",
+  "starter": {
+    "repoOwner": "fern-api",
+    "repoName": "docs-starter-internal",
+    "commitSha": "572bf89d934c52de747c1fad185136827eeb0ce7",
+    "label": "2026-11-19-layout3-centered-tabs"
+  }
+}

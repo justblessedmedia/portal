@@ -1,0 +1,73 @@
+---
+title: "One-time payment in TypeScript"
+---
+
+This guide walks through the typed one-time payment sample for PayPal's v6 Web SDK and shows how to adapt it to your own TypeScript project.
+
+The repository's client folder includes a TypeScript one-time-payment sample next to the per-payment-method HTML/JS apps. Like the other client samples, it calls the server's `/paypal-api` routes to create and capture orders.
+
+The source files for the TypeScript sample weren't included in the material this page was written from. So this guide sticks to what the client module and the neighboring samples confirm, and it marks the rest as needing confirmation. Check the sample's own folder for exact file names and type definitions.
+
+## Project layout
+
+Knowing where things live makes the rest much easier. Your project has two halves: a browser app and a small backend that talks to PayPal.
+
+- **Browser side.** The TypeScript one-time-payment sample sits in the `client` folder, alongside the other demo apps. The exact folder path and file names are.
+- **Server side.** A Node/Express server in `server/node` wraps the PayPal Server SDK and exposes the `/paypal-api` routes.
+- **Credentials.** The server reads your sandbox Client ID and Secret from a `.env` file, as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`.
+
+If you want another TypeScript reference, the React prebuilt-pages demo is written in TypeScript. It keeps its routing and SDK setup in `src/App.tsx` and its per-flow checkout wrappers in `src/paymentFlowCheckoutPages/`.
+
+## Typed SDK setup
+
+Before you can take a payment, your page needs an SDK instance. The client module exposes `window.paypal.createInstance` for that.
+
+The sample gets what it needs from the server, so no secret ever reaches the browser. Two routes provide the browser-safe values:
+
+- `/paypal-api/auth/browser-safe-client-id` returns the client ID.
+- `/paypal-api/auth/browser-safe-client-token` returns the client token.
+
+In TypeScript, `window.paypal` isn't known to the compiler by default. You'll want to declare it, or use the typings the sample uses. Which typings the sample relies on is.
+
+If you'd rather not call `createInstance` yourself, the React demo shows an alternative. `PayPalProvider` from `@paypal/react-paypal-js` loads the SDK scripts, creates the SDK instance from your `clientId`, and makes it available to child components through React Context.
+
+```tsx
+<PayPalProvider
+  clientId={clientId}
+  components={["paypal-payments"]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+That snippet is trimmed from the demo's `src/App.tsx`. The full demo lists several more components, and `paypal-payments` is the one that provides the PayPal and Pay Later buttons.
+
+## Create and capture an order
+
+This is the heart of a one-time payment. Your browser starts a payment session, and your server creates the order with PayPal. The order is then captured once the buyer approves it.
+
+1. Create a one-time payment session with `createPayPalOneTimePaymentSession`.
+2. When the buyer starts checkout, have your code call the server route `/paypal-api/checkout/orders/create-order-for-one-time-payment` to create the order.
+3. After the buyer approves, capture the order through the server. The client module says its apps call the server's routes to create and capture orders. The exact capture route and the TypeScript types for the order and capture responses are.
+
+Creating and capturing on the server keeps your Secret out of the browser. The sample's own routes show no caller authentication, so treat them as demo code and add your own protection before real use.
+
+## Run the sample
+
+You'll run the backend first, then open the sample in your browser. It's only a few commands.
+
+1. Add your sandbox credentials to a `.env` file, as described in the root README. You need `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`.
+2. Start the backend server:
+
+   ```bash
+   cd server/node
+   npm install
+   npm start
+   ```
+
+   The backend runs on `http://localhost:8080`.
+
+3. Open `http://localhost:8080` to find the examples. If you're running the TypeScript sample from its own folder with a dev server, the commands and port are.
+
+The sample runs against the PayPal sandbox, so use [sandbox test accounts](https://developer.paypal.com/dashboard/accounts) to complete test transactions.

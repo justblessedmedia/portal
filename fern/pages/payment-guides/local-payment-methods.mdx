@@ -1,0 +1,94 @@
+---
+title: "Accept local payment methods"
+---
+
+This guide shows how the local payment method samples are put together and how to adapt one to your own country and currency.
+
+Good news: the local payment method samples all follow one pattern. Once you understand one, you understand them all, and that makes adapting a template much easier.
+
+## How the templates are structured
+
+Every local payment method sample (the folder covers methods like Afterpay, Bizum, iDEAL, Boleto Bancario and Dragonpay) follows the same structure and integration flow. That's why the shared setup, architecture, end-to-end flow and troubleshooting docs live in a single README instead of one per method.
+
+Each method gets its own runnable sample page under `client/components/localPaymentMethods`, for example `./boletobancarioPayments/html/src/index.html` or `./dragonpayPayments/html/src/index.html`.
+
+The README's table lists the values that are unique to each method:
+
+- Currency
+- Buyer country (sandbox)
+- SDK component
+- Eligibility key
+- Session method
+
+
+
+The sample apps are mostly near-identical templates. The differences are mainly the hardcoded test buyer country and currency, plus the names the SDK expects.
+
+Keep in mind that these are sample and demo code, not a library API.
+
+## Country and currency pairing
+
+Each method in the table is paired with one currency and one sandbox buyer country. For example:
+
+- Boleto Bancario uses `BRL` with Brazil (`BR`).
+- Dragonpay uses `PHP` with the Philippines (`PH`).
+- Afterpay uses `AUD` with Australia (`AU`).
+- BLIK uses `PLN` with Poland (`PL`).
+
+
+
+The README describes the buyer country and currency as the values used for sandbox testing. The Colombian methods follow the same pattern; the client summary mentions `CO/COP` as one of the hardcoded pairs.
+
+Some currencies and countries show up for several methods. `EUR` is used for Bancontact (Belgium), Bizum (Spain), EPS (Austria), Estonia Banks (Estonia), Floa (France) and iDEAL (Netherlands). `IDR` with Indonesia is used by Alfamart, DOKU, GoPay and Indomaret.
+
+Which other countries or currencies a method supports in production isn't covered by the sources I was given. Check that before you change a pairing.
+
+## Session creation per method
+
+Each method has its own session method, and its name is the only thing that really changes from sample to sample. The README lists them next to the SDK component and eligibility key. A few examples:
+
+| Method | SDK component | Eligibility key | Session method |
+| --- | --- | --- | --- |
+| Afterpay | `afterpay-payments` | `afterpay` | `createAfterpayOneTimePaymentSession` |
+| Boleto Bancario | `boletobancario-payments` | `boletobancario` | `createBoletobancarioOneTimePaymentSession` |
+| Dragonpay | `dragonpay-payments` | `dragonpay` | `createDragonpayOneTimePaymentSession` |
+| iDEAL | `ideal-payments` | `ideal` | `createIdealOneTimePaymentSession` |
+
+
+
+The client's public surface also includes session methods for the Latin American methods: `createOxxopayOneTimePaymentSession`, `createPseOneTimePaymentSession` and `createNequiOneTimePaymentSession`.
+
+The eligibility key is what each sample passes to the SDK when it checks which methods a buyer can use. The SDK's `findEligibleMethods` is part of the client's surface.
+
+## Adapting a template
+
+Here's a path that works well. Start from the sample closest to your target method, and change only what's specific to your market.
+
+1. **Get the samples running.** Add your sandbox credentials to a `.env` file as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`. Then start the backend from `server/node` with `npm install` and `npm start`.
+
+   ```bash
+   cd server/node
+   npm install
+   npm start
+   ```
+
+2. **Find your method's row.** Look it up in the table in the local payment methods README. Note its currency, buyer country, SDK component, eligibility key and session method.
+
+3. **Change the hardcoded pairing.** The templates hardcode a test buyer country and currency, such as `BR`/`BRL`, `CO`/`COP` or `PH`/`PHP`. Update those to the pairing you want.
+
+4. **Check the method-specific names.** Make sure the SDK component, eligibility key and session method in your code match the table for your method.
+
+5. **Keep the server calls.** Each app calls the server's `/paypal-api` routes to create and capture orders, so your backend stays the place where orders are made.
+
+## Known inconsistencies in method names
+
+Because the samples are mostly copies of one template, a few names don't line up. It's worth knowing about them before you copy and paste.
+
+- Some sample apps reference fields by different SDK method names. The Boleto and Dragonpay code are called out as examples. If one doesn't behave, compare its code against the session method in the README table.
+- Component names, eligibility keys and session method names don't always follow one pattern. Estonia Banks uses the component `estoniabank-payments`, the key `estonia_banks` and the session method `createEstoniaOneTimePaymentSession`.
+- Floa's eligibility key is `floa_pay`, while its component is `floa-payments`.
+- BLIK Pay Later uses the component `blikpaylater-payments` and the key `blik_pay_later`.
+- Capitalization varies in session method names. DOKU's is `createDOKUOneTimePaymentSession` and FIUU Cash's is `createFIUUOneTimePaymentSession`.
+- Oxxo's session method is spelled `createOxxopayOneTimePaymentSession`.
+
+The README table is the safest place to copy names from. Not every app was inspected for this guide, so expect that there may be other small differences.

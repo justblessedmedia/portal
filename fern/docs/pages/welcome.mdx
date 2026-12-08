@@ -1,0 +1,42 @@
+---
+title: Welcome to just-blessed-media-s-team!
+subtitle: "Sample client apps and an Express backend showing how to integrate PayPal's v6 Web SDK for payments, saved payment methods and Pay Later messaging."
+slug: welcome
+hide-page-actions: true
+hide-nav-links: true
+hide-feedback: true
+layout: overview
+---
+
+<div className="welcome-hero-tint">
+  <img src="../assets/welcome-light.jpg" className="block dark:hidden" style={{pointerEvents:'none',cursor:'default',transform:'none',transition:'none',animation:'none'}} />
+  <img src="../assets/welcome-dark.jpg" className="hidden dark:block" style={{pointerEvents:'none',cursor:'default',transform:'none',transition:'none',animation:'none'}} />
+</div>
+
+{/* fern:guides */}
+
+## Guides
+
+<CardGroup cols={2}>
+  <Card title={"Get started"} href="../../pages/get-started/overview.mdx">
+    Understand what the samples cover, how the client apps and Express server fit together, and which payment methods have a demo.
+  </Card>
+  <Card title={"Core concepts"} href="../../pages/core-concepts/how-the-v6-sdk-works.mdx">
+    Understand the SDK instance, payment sessions and the flow between browser, sample server and PayPal.
+  </Card>
+  <Card title={"Payment guides"} href="../../pages/payment-guides/paypal-one-time-payment.mdx">
+    Build a PayPal checkout that creates and captures an order, with popup or redirect flow.
+  </Card>
+  <Card title={"Sample server"} href="../../pages/sample-server/server-architecture.mdx">
+    Understand how the Express server wraps the PayPal Server SDK and serves the client apps.
+  </Card>
+</CardGroup>
+{/* /fern:guides */}
+
+## Reference
+
+<CardGroup cols={2}>
+  <Card title={"Changelog"} href="/changelog">
+    What changed in each release.
+  </Card>
+</CardGroup>

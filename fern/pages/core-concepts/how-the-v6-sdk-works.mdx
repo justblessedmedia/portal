@@ -1,0 +1,113 @@
+---
+title: "How the v6 Web SDK works"
+---
+
+This page explains the SDK instance, payment sessions and the flow between the browser, the sample server and PayPal.
+
+If you're new to the v6 Web SDK, it helps to see the big picture first. The browser loads the SDK and creates an instance. The instance gives you payment sessions. The sample server creates and captures orders with PayPal on your behalf.
+
+## Loading the SDK and createInstance
+
+Everything starts with an SDK instance. The browser-side demos call `window.paypal.createInstance` to get one. From that instance you check which payment methods a buyer can use (`findEligibleMethods`) and create payment sessions.
+
+The v6 SDK is split into a core script and component scripts. You load only the components you need, so your page stays lean. The React sample shows this clearly: `PayPalProvider` loads the core SDK script from PayPal's CDN, then the component scripts you list, then creates the SDK instance with your `clientId`. It makes the instance available to child components through React Context.
+
+```tsx
+<PayPalProvider
+  clientId={clientId}
+  components={[
+    "paypal-payments",
+    "venmo-payments",
+    "paypal-guest-payments",
+    "paypal-subscriptions",
+    "card-fields",
+    "paypal-messages",
+    "applepay-payments",
+    "googlepay-payments",
+  ]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+
+
+Each component name maps to a feature:
+
+- `paypal-payments`: PayPal and Pay Later buttons.
+- `venmo-payments`: the Venmo button.
+- `card-fields`: the advanced card payment UI.
+- `paypal-messages`: the PayPal Messages promotional component.
+- `applepay-payments` and `googlepay-payments`: the buttons and one-time payment session support for each wallet.
+
+The local payment method samples follow the same idea. Each one passes its own SDK component, such as `afterpay-payments` for Afterpay.
+
+## Client ID versus client token
+
+The browser needs credentials to set up the SDK, but your secret must never reach it. That's why the sample server exposes two browser-safe auth routes.
+
+- `GET /paypal-api/auth/browser-safe-client-id` returns a client ID that's safe to use in the browser.
+- `GET /paypal-api/auth/browser-safe-client-token` returns a client token that's safe to use in the browser.
+
+
+
+The client ID identifies your app, and in the React sample it's the `clientId` handed to `PayPalProvider`.
+
+The Client ID and Secret themselves stay on the server. They come from your `.env` file as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`.
+
+## Payment sessions
+
+Once you have an instance, you create a payment session for the method you want to offer. A session ties a buyer's interaction, such as a button click, to the payment flow. The client samples use session creators like these:
+
+- `createPayPalOneTimePaymentSession`
+- `createApplePayOneTimePaymentSession`
+- `createPayPalEditSavedPaymentSession`
+- `createOxxopayOneTimePaymentSession`, `createPseOneTimePaymentSession` and `createNequiOneTimePaymentSession`
+
+
+
+Before you show a button, you can ask which methods the buyer is eligible for with `findEligibleMethods`. The sample server also has a `POST /paypal-api/payments/find-eligible-methods` route.
+
+For local payment methods, every sample passes three values to the SDK: a component, an eligibility key and a session method. For example, Afterpay uses `afterpay-payments`, `afterpay` and `createAfterpayOneTimePaymentSession`.
+
+## Server-created orders and capture
+
+The sample apps never build orders in the browser. Each one calls the sample server's `/paypal-api` routes, which wrap the PayPal Server SDK.
+
+The usual one-time payment flow looks like this:
+
+1. The browser creates a payment session and, on the buyer's action, asks the server to create an order, for example with `POST /paypal-api/checkout/orders/create-order-for-one-time-payment`.
+2. The server creates the order with PayPal and returns the result.
+3. The buyer approves the payment in the SDK's flow.
+4. The browser asks the server to capture it with `POST /paypal-api/checkout/orders/:orderId/capture`.
+
+Building orders on the server keeps the money-related details out of the buyer's hands. In the sample, the browser sends a cart of SKUs and quantities, with an optional currency code, and the server works out the total from its own product catalog. The intent defaults to capture and the currency defaults to `USD`.
+
+The server then calls `createOrder` with a generated request ID and `return=minimal`, and sends PayPal's status code and result back to the browser.
+
+Different payment methods use different order routes. A few examples:
+
+- `create-order-for-paypal-one-time-payment-with-redirect` adds PayPal return and cancel URLs. If you don't send them, the server falls back to the request's referer, then to an example.com URL.
+- `create-order-for-paypal-saved-payment-methods` serves the saved payment methods flow. Heads up: the sample notes that creating an order with a vault ID charges immediately.
+- `create-order-for-card-one-time-payment-with-3ds` serves card payments with 3DS.
+
+The Google Pay 3DS sample says its capture-on-result logic is an example only, so treat it as a starting point and not production code.
+
+## Sandbox environment
+
+Everything here runs against PayPal's sandbox, so you can experiment without moving real money. The React demo, for instance, runs in sandbox mode, and you complete transactions with sandbox test accounts.
+
+To get going, put your sandbox Client ID and Secret in a `.env` file as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`. Then start the backend from `server/node` with `npm install` and `npm start`. It listens on `http://localhost:8080`.
+
+```bash
+cd server/node
+npm install
+npm start
+```
+
+
+
+Some methods need a bit more setup. Apple Pay only works over HTTPS, so the Apple Pay sample uses an ngrok tunnel to your local server.
+
+Local payment method samples use fixed sandbox buyer countries and currencies, such as Australia and `AUD` for Afterpay.

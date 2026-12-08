@@ -1,0 +1,71 @@
+---
+title: "Accept Venmo payments"
+---
+
+This guide shows how to add Venmo to a checkout using the PayPal v6 Web SDK sample app, from checking eligibility to capturing the order.
+
+Venmo follows the same one-time payment flow as the other payment methods in the sample: check eligibility, create an order on the server, start a session in the browser, then capture. The flow is easy to follow once you've seen the shape of it. The sample code does the heavy lifting, so you can read it alongside this page. The excerpts behind this page don't include the Venmo app's own source, so a few details are flagged below.
+
+## Before you start
+
+You'll need sandbox credentials and a running server. The server reads `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET` from your `.env` file.
+
+Start the backend from `server/node`, where it listens on port 8080:
+
+```bash
+cd server/node
+npm install
+npm start
+```
+
+
+
+The `client` folder holds a separate demo app for each payment method, and Venmo is one of them. Each app calls the server's `/paypal-api` routes to create and capture orders.
+
+## Eligibility
+
+Why check first? You only want to show a Venmo button to buyers who can actually use it. The sample's client code does this with the SDK's `findEligibleMethods`.
+
+Before that, the page needs an SDK instance. The client apps call `window.paypal.createInstance`, and they get a browser-safe client ID and client token from the server's `/paypal-api/auth/browser-safe-client-id` and `/paypal-api/auth/browser-safe-client-token` routes.
+
+Venmo also has its own SDK component, `venmo-payments`, which you load alongside the others. In the React sample, `PayPalProvider` takes it in its `components` list, and the README describes it as the "Venmo button".
+
+```tsx
+<PayPalProvider
+  clientId={clientId}
+  components={["paypal-payments", "venmo-payments"]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+This is trimmed from the sample's `src/App.tsx`, which lists more components.
+
+The exact eligibility key and arguments the Venmo demo passes to `findEligibleMethods` aren't in the excerpts I have. Check the Venmo demo in `client` for them.
+
+## Create the order
+
+Next, your server creates an order. This is what the buyer will approve in Venmo, so it has to exist before the session starts. The client apps use the sample server's `/paypal-api/checkout/orders/create-order-for-one-time-payment` route for one-time payments.
+
+The server wraps the PayPal Server SDK and authenticates to PayPal with your sandbox Client ID and secret, so the browser never sees the secret.
+
+The request body the Venmo demo sends isn't in the excerpts.
+
+## Start the Venmo session
+
+With an eligible buyer and an order ID, you start the payment session from the button's click. The SDK's one-time payment sessions are created through methods like `createPayPalOneTimePaymentSession`.
+
+The name of the Venmo session method, and the callbacks it takes, aren't shown in the excerpts I was given. Open the Venmo demo under `client` and copy its session setup. Doing that keeps your code in line with what the sample actually runs.
+
+## Capture
+
+Capturing is the step that moves the money, so it should happen after the buyer approves. The sample's client apps call the server to capture the order.
+
+The capture route's name and response aren't included in the excerpts. The Venmo demo shows exactly how it calls capture, so use it as your reference.
+
+## Try it in the browser
+
+Once the server is running, open `http://localhost:8080` to browse the examples.
+
+The React demo also includes Venmo among its supported payment methods, and its Home page (`/`) links to every flow.
