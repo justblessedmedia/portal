@@ -1,0 +1,62 @@
+---
+title: "Pay Later messaging"
+---
+
+This page shows how Pay Later messaging is loaded in the v6 Web SDK React sample, and what the sample source does and does not show about it.
+
+## What Pay Later messaging is
+
+The React prebuilt-pages sample lists Pay Later among its supported payment methods, next to PayPal, Venmo, cards, Apple Pay and Google Pay.
+
+Pay Later appears in two forms in the v6 SDK, and they load through different components:
+
+- **Pay Later button.** The `paypal-payments` component provides the PayPal and Pay Later buttons.
+- **Messaging.** The `paypal-messages` component is described as the "PayPal Messages promotional component".
+
+Messaging is a separate component from the Pay Later button. The excerpts do not show the text or layout that the messages render.
+
+## Adding messaging to a page
+
+In the React sample, `PayPalProvider` from `@paypal/react-paypal-js` loads the v6 SDK scripts. It also loads each component named in its `components` prop, creates an SDK instance from the `clientId`, and exposes that instance to child components through React Context.
+
+To make messaging available, include `paypal-messages` in `components`. The sample does this in `src/App.tsx`:
+
+```tsx
+// src/App.tsx
+<PayPalProvider
+  clientId={clientId}
+  components={[
+    "paypal-payments",
+    "venmo-payments",
+    "paypal-guest-payments",
+    "paypal-subscriptions",
+    "card-fields",
+    "paypal-messages",
+    "applepay-payments",
+    "googlepay-payments",
+  ]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+The provider in this sample sets `pageType="checkout"`.
+
+The per-flow checkout wrappers that use `react-paypal-js` are in `client/prebuiltPages/react/src/paymentFlowCheckoutPages/`. The excerpts do not show the markup or props used to render a message inside a page, so read the files in that folder for the exact usage.
+
+## Eligibility and configuration
+
+The `client` source lists `findEligibleMethods` as part of its public surface, alongside `createInstance`. The excerpts do not show how the sample applies eligibility to Pay Later messaging or to the Pay Later button.
+
+What the excerpts do show about configuration:
+
+- The sample needs sandbox credentials. It reads `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET` from a `.env` file, as described in the root README.
+- The React app runs on `http://localhost:3000` and the backend on `http://localhost:8080`. The Vite dev server proxies `/paypal-api` requests to the backend.
+- BLIK Pay Later is a different feature. It is a local payment method in PLN for buyers in Poland. It uses the `blikpaylater-payments` component, the `blik_pay_later` eligibility key and the `createBlikPayLaterOneTimePaymentSession` method.
+
+For more on eligibility, see these pages:
+
+- [Checking eligible payment methods](/concepts/eligibility) - use findEligibleMethods to decide which buttons to show
+- [React prebuilt pages](/payment-guides/react-prebuilt-pages) - the React demo with PayPalProvider
+- [Local payment methods](/payment-guides/local-payment-methods) - the local payment method sample template

@@ -1,0 +1,117 @@
+---
+title: "React prebuilt pages"
+---
+
+This page explains the React multi-flow demo that uses PayPalProvider from react-paypal-js, covering its structure, provider setup, shared types and how to run it locally.
+
+## Project structure
+
+The React demo lives under `client/prebuiltPages/react`. It is a multi-page checkout app built with React, TypeScript, Vite and React Router, and it uses `@paypal/react-paypal-js` for the PayPal hooks and the Context provider.
+
+The README describes the demo as covering these payment methods: PayPal, Venmo, Pay Later, PayPal Basic Card (guest card), PayPal Advanced Card (Card Fields), PayPal Subscriptions, PayPal Save (vault without purchase), PayPal Credit, Apple Pay and Google Pay.
+
+Where to look in the code:
+
+- `src/App.tsx` holds routing and SDK setup.
+- `src/paymentFlowCheckoutPages/` holds the per-flow checkout wrappers that use the `react-paypal-js` package.
+- `src/types/index.ts` holds the shared TypeScript types.
+
+The Home page (`/`) links to every flow.
+
+Versions listed in the README's technology stack:
+
+| Technology | Version |
+| --- | --- |
+| React | 19.2.5 |
+| Vite | 8.0.8 |
+| TypeScript | 6.0.2 |
+| React Router DOM | 7.14.0 |
+| @paypal/react-paypal-js | 10.1.0 |
+| @paypal/paypal-server-sdk | 2.1.0 |
+| react-error-boundary | 6.1.1 |
+
+## PayPalProvider
+
+`PayPalProvider` from `@paypal/react-paypal-js` loads the PayPal v6 SDK scripts for you. When mounted, it loads the core SDK script from PayPal's CDN, loads the component scripts named in the `components` prop, creates an SDK instance with the provided `clientId`, and makes that instance available to child components through React Context.
+
+The demo mounts it in `src/App.tsx` around the router:
+
+```tsx
+// src/App.tsx
+<PayPalProvider
+  clientId={clientId}
+  components={[
+    "paypal-payments",
+    "venmo-payments",
+    "paypal-guest-payments",
+    "paypal-subscriptions",
+    "card-fields",
+    "paypal-messages",
+    "applepay-payments",
+    "googlepay-payments",
+  ]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+The `components` prop selects what to load:
+
+- `paypal-payments`: PayPal and Pay Later buttons.
+- `venmo-payments`: Venmo button.
+- `paypal-guest-payments`: guest card payment button.
+- `paypal-subscriptions`: subscription buttons.
+- `card-fields`: Card Fields, the advanced card payment UI.
+- `paypal-messages`: the PayPal Messages promotional component.
+- `applepay-payments`: Apple Pay button and one-time payment session support.
+- `googlepay-payments`: Google Pay button and one-time payment session support.
+
+### Apple Pay requirements
+
+The Apple Pay demo requires Safari on a supported Apple device, an HTTPS origin, Apple Pay merchant and domain setup for the testing domain, and Apple Pay JS loaded in `index.html`.
+
+```html
+<script
+  crossorigin
+  src="https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js"
+></script>
+```
+
+For the non-React Apple Pay sample, see [Accept Apple Pay](/payment-guides/apple-pay). (needs confirmation)
+
+## Exported types
+
+`src/types/index.ts` exports the shapes used by the demo's product, cart and modal UI.
+
+- `ProductItem`: `id`, `sku`, `name`, `description`, `icon`, an optional `price`, an `image` object with `src` and `alt`, and `quantity`.
+- `ProductPrice`: a `sku` and a string `price`.
+- `CartItem`: a `sku` and a `quantity`.
+- `ModalContent`: a `title` and a `message`.
+- `ModalType`: one of `"success"`, `"cancel"`, `"error"` or `null`.
+
+## Running the demo
+
+Prerequisites: Node.js 20.19 or later (required by Vite 8), a PayPal developer account for sandbox credentials, and a `.env` file with `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`. See [Run the samples locally](/getting-started/quickstart) for the credential setup.
+
+The demo needs two servers running at the same time.
+
+Terminal 1, the backend server:
+
+```bash
+cd server/node
+npm install
+npm start
+```
+
+Terminal 2, the React application:
+
+```bash
+cd client/prebuiltPages/react
+npm install
+npm start
+```
+
+The frontend runs at `http://localhost:3000` and the backend at `http://localhost:8080`. The Vite dev server proxies `/paypal-api` requests to the backend on port 8080.
+
+The demo runs in PayPal sandbox mode, so complete transactions with sandbox test accounts.

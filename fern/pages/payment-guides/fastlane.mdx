@@ -1,0 +1,55 @@
+---
+title: "Fastlane checkout"
+---
+
+This guide explains how the Fastlane HTML sample accelerates guest checkout by looking up buyers by email and creating an order from a Fastlane payment token.
+
+## What Fastlane does
+
+The Fastlane sample is a plain HTML, JavaScript and CSS integration with no build process. Vite is used locally to serve the files and proxy API requests.
+
+The demo covers these features:
+
+- **Email lookup:** the buyer enters an email so the sample can check whether they are a Fastlane member.
+- **Member experience:** authenticated members can select shipping addresses and pay with saved cards.
+- **Guest experience:** guests can enter card details and shipping info.
+- **Order creation:** the sample submits a PayPal order using the Fastlane payment token.
+
+There are two sample integrations: a recommended one that looks up the buyer by email, renders the member or guest experience and creates an order, and an advanced 3DS one that runs 3D Secure on the Fastlane payment token before the order is created.
+
+## Sample setup
+
+Run the Fastlane sample from its folder:
+
+```bash
+npm install
+npm start
+```
+
+
+
+The demo is served at `http://localhost:3000`. The backend API server must also be running on `http://localhost:8080`; its instructions are in `/server/node/README.md`.
+
+Each sample folder contains an `index.html` main page, a `fastlaneSdkComponent.js` that loads the PayPal SDK and initializes Fastlane, and a `fastlane.js` that handles Fastlane logic, UI updates and order creation (plus 3DS in the advanced sample).
+
+For the sandbox credentials the server needs, see [Credentials and client tokens](/getting-started/authentication).
+
+## Flow walkthrough
+
+1. **Look up the buyer.** The buyer enters an email, and the sample checks whether the email belongs to a Fastlane member.
+2. **Render the experience.** Members authenticate, choose a shipping address and pay with a saved card. Guests enter card details and shipping info.
+3. **Create the order.** The sample submits a PayPal order using the Fastlane payment token.
+
+### Optional 3D Secure step
+
+The 3DS sample calls `sdkInstance.createFastlaneThreeDomainSecure()` after `getPaymentToken()`.
+
+1. `isEligible()` checks whether the card can be authenticated for the order amount.
+2. `show()` presents the challenge and resolves with `authenticationState`, `liabilityShift` and an enriched `nonce`.
+3. If the buyer authenticated and liability may shift to the issuer, the enriched `nonce` replaces the original token as the order's `singleUseToken`.
+
+The sample trusts the client-side result. In production, also confirm the 3DS outcome (`liability_shift`, `enrollment_status`) in the Orders API response before fulfilling the order.
+
+To trigger 3DS in the sandbox, add Mastercard `5186459910794125` (any future expiry, CVV `123`) to your Fastlane sandbox profile at `https://fastlane.sandbox.paypal.com/`, or enter it as a guest.
+
+For more on 3DS with card payments, see [Accept card payments with 3D Secure](/payment-guides/card-payments-3ds). (needs confirmation)

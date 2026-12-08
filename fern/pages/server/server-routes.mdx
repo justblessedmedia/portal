@@ -1,0 +1,107 @@
+---
+title: "Server routes and how the samples use them"
+---
+
+This page lists every /paypal-api route exposed by the sample Express server, what each route does, and which client examples are likely to call it.
+
+The server registers all of its routes in one router file,. The route handlers wrap the PayPal Server SDK, and the browser examples call them. The sample has no API specification, so this page is the reference. Handler files for billing, eligibility and products were not part of the material this page was written from, so those routes are described only by their path and name.
+
+## Auth routes
+
+Two GET routes provide browser-safe credentials.
+
+- `GET /paypal-api/auth/browser-safe-client-token` requests a token of response type `client_token` from PayPal. The server authenticates with a Basic header built from `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`.
+- `GET /paypal-api/auth/browser-safe-client-id` returns `{ "clientId": ... }` from `PAYPAL_SANDBOX_CLIENT_ID`. It throws an error if that variable is not defined. The source notes that it exists so the `.env` file can be the single source of truth for the Client ID.
+
+The client token route accepts optional query parameters:
+
+- `targetCustomerId` is passed to PayPal as `target_customer_id`. The code comment says Saved Payment Methods requires either `vaultId` or `targetCustomerId`.
+- `vaultId` is passed as a claim, `vault_id:<value>`. If the value starts with `B-`, the claim key becomes `billing_agreement_id` instead.
+- If a `DOMAINS` environment variable is set, it is sent as `domains[]`. The code comment says the Fastlane component requires this.
+
+The response contains `accessToken`, `expiresIn` (converted to a number), `scope` and `tokenType`.
+
+For more on credentials, see [Credentials and client tokens](/getting-started/authentication). (needs confirmation)
+
+## Order routes
+
+All order routes live under `/paypal-api/checkout/orders`.
+
+| Method | Path suffix | Purpose (from the route and handler names) |
+| --- | --- | --- |
+| POST | `/create-order-for-one-time-payment` | Create a basic one-time payment order |
+| POST | `/create-order-for-paypal-one-time-payment-with-redirect` | Create a PayPal order with return and cancel URLs |
+| POST | `/create-order-for-paypal-one-time-payment-with-vault` | Create a PayPal one-time payment order with vaulting |
+| POST | `/create-order-for-paypal-saved-payment-methods` | Create an order for the saved payment methods flow |
+| POST | `/create-order-for-apple-pay-one-time-payment-with-vault` | Create an Apple Pay order with vaulting |
+| POST | `/create-order-for-one-time-payment-with-shipping` | Create a one-time payment order with shipping |
+| POST | `/create-order-for-card-with-single-use-token` | Create a card order for a single-use token |
+| POST | `/create-order-for-card-one-time-payment-with-3ds` | Create a card order with 3D Secure |
+| GET | `/:orderId` | Get an order |
+| POST | `/:orderId/capture` | Capture an order |
+| POST | `/:orderId/capture-ach-wallet` | Capture an order with the ACH wallet handler |
+
+
+
+The create-order handlers share a request schema. Every field is optional, and the body may be empty.
+
+- `cart` is an array of `{ sku, quantity }`. The `sku` must be a product in the catalog, and `quantity` is an integer from 1 to 10. If omitted, the cart defaults to two of the first catalog product and one of the second.
+- `intent` defaults to `CAPTURE`.
+- `currencyCode` is a three-character string that defaults to `USD`.
+- `processingInstruction`, `returnUrl`, `cancelUrl` and `vaultId` are optional.
+
+The server computes line items and the total from the catalog prices, so the browser sends SKUs and quantities rather than amounts.
+
+The basic one-time payment route creates an order with one purchase unit, an item total breakdown and the computed items. It responds with PayPal's status code and result.
+
+The PayPal redirect route adds a PayPal payment source with an experience context. `returnUrl` and `cancelUrl` fall back to the request's `Referer` header, then to example.com placeholder URLs. The user action is `CONTINUE` and the shipping preference is `NO_SHIPPING`.
+
+The handlers for the remaining order routes were not shown in the excerpt, so their request and response details are not documented here. (needs confirmation)
+
+## Vault routes
+
+Three POST routes under `/paypal-api/vault` support saving payment methods.
+
+- `POST /paypal-api/vault/create-setup-token-for-paypal-save-payment` creates a setup token for a PayPal payment source. It uses vault instruction `ON_PAYER_APPROVAL` and usage type `MERCHANT`. The return and cancel URLs come from the `Referer` header, with example.com fallbacks.
+- `POST /paypal-api/vault/create-setup-token-for-card-save-payment` creates a setup token for a card payment source. It uses verification method `SCA_WHEN_REQUIRED` and usage type `MERCHANT`.
+- `POST /paypal-api/vault/payment-token/create` expects a JSON body with a `vaultSetupToken` string and exchanges it for a payment token.
+
+On success, the payment token route responds with `status: "SUCCESS"`, a description, `paymentTokenId` and `customerId`. If PayPal returns no token ID, it responds with `status: "ERROR"` and a description.
+
+The sample's database save function is an empty TODO. The code comments say the payment token ID is long-lived and PayPal recommends storing it in your database and not returning it to the browser. The comments also say the sample returns it only for local testing of the saved payment methods flow, and that production should keep these values server-side.
+
+For the concepts behind these routes, see [Vault and saved payment methods](/concepts/vault-and-saved-payment-methods). (needs confirmation)
+
+## Billing, eligibility and products
+
+Three more routes are registered. Their handler files were not available, so only their paths and methods are documented.
+
+- `POST /paypal-api/billing/create-subscription` is handled by `createSubscriptionRouteHandler`.
+- `POST /paypal-api/payments/find-eligible-methods` is handled by `findEligibleMethodsRouteHandler`.
+- `GET /paypal-api/products` is handled by `getProductsRouteHandler`.
+
+See [Checking eligible payment methods](/concepts/eligibility) and [Subscriptions](/payment-guides/subscriptions) for how these fit into the flows. (needs confirmation)
+
+## Which sample uses which route
+
+The client code was not part of the material for this page, so the table below infers the likely callers from route names and the samples listed in the product summary. Confirm against the client code before relying on a specific mapping (needs confirmation).
+
+| Route group | Likely used by |
+| --- | --- |
+| `auth/browser-safe-client-token` and `auth/browser-safe-client-id` | Every sample that creates an SDK instance (needs confirmation) |
+| `create-order-for-one-time-payment` and `:orderId/capture` | One-time payment samples (needs confirmation) |
+| `create-order-for-paypal-one-time-payment-with-redirect` | PayPal redirect checkout (needs confirmation) |
+| `create-order-for-apple-pay-one-time-payment-with-vault` | Apple Pay sample (needs confirmation) |
+| `create-order-for-card-with-single-use-token` and `create-order-for-card-one-time-payment-with-3ds` | Card payment samples (needs confirmation) |
+| `create-order-for-paypal-saved-payment-methods`, the `vault` routes | Saved payment methods samples (needs confirmation) |
+| `billing/create-subscription` and `products` | Subscriptions sample (needs confirmation) |
+| `payments/find-eligible-methods` | Samples that check eligibility before showing buttons (needs confirmation) |
+
+The route names come from.
+
+For the flows themselves, see:
+
+- [Accept a PayPal one-time payment](/payment-guides/paypal-one-time-payment) - server-created order, payment session and capture
+- [Accept card payments with 3D Secure](/payment-guides/card-payments-3ds) - card payments with single-use tokens
+- [Save and reuse a PayPal payment method](/payment-guides/saved-payment-methods-guide) - setup tokens and payment tokens
+- [Errors and moving beyond the sample](/server/errors-and-production) - what to add before production

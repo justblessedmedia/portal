@@ -1,0 +1,59 @@
+---
+title: "Credentials and client tokens"
+---
+
+This page explains how the sample server authenticates to PayPal with sandbox credentials, and how browsers get a browser-safe client ID and client token.
+
+## Server credentials in .env
+
+The server authenticates to PayPal with the Client ID and Secret of a sandbox application. You create the application in the PayPal Developer Dashboard.
+
+To configure the credentials, copy `.env.sample` to `.env` at the repository root and add values for `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`.
+
+```bash
+cp .env.sample .env
+```
+
+The server reads these values from its environment, together with an optional `DOMAINS` variable.
+
+To request a token, the server joins the Client ID and Secret as `CLIENT_ID:CLIENT_SECRET`, base64-encodes the result and sends it to PayPal as a `Basic` authorization header through the PayPal Server SDK's `OAuthAuthorizationController`.
+
+The Secret stays on the server. Browsers only receive the client ID and a client token.
+
+## Browser-safe client ID
+
+`GET /paypal-api/auth/browser-safe-client-id` returns the Client ID as JSON in the form `{ "clientId": "..." }`.
+
+The route exists so that the `.env` file can be the single source of truth for the Client ID. The source comments that merchant developers can safely hardcode Client ID values in front-end JavaScript or HTML.
+
+If `PAYPAL_SANDBOX_CLIENT_ID` is not defined, the handler throws an error saying the environment variable is not defined.
+
+## Browser-safe client token
+
+`GET /paypal-api/auth/browser-safe-client-token` asks PayPal for a token with `response_type` set to `client_token`. It returns the token to the browser.
+
+The JSON response contains four fields: `accessToken`, `expiresIn` (converted from a BigInt to a Number), `scope` and `tokenType`.
+
+The route accepts optional query parameters and `DOMAINS` setting that change the token request:
+
+- `DOMAINS`: when set in the environment, it is sent as the `domains[]` parameter, which the Fastlane component requires.
+- `targetCustomerId`: sent as `target_customer_id`. The source notes that Saved Payment Methods requires either `vaultId` or `targetCustomerId`.
+- `vaultId`: sent as a `claims[]` value of the form `vault_id:<id>`. If the ID starts with `B-`, the claim key becomes `billing_agreement_id` instead.
+
+For how vaulted methods are created and reused, see [Vault and saved payment methods](/concepts/vault-and-saved-payment-methods). (needs confirmation)
+
+## Initialising the SDK with createInstance
+
+The client apps call the two auth routes, `/paypal-api/auth/browser-safe-client-id` and `/paypal-api/auth/browser-safe-client-token`, and use `window.paypal.createInstance` to create the SDK instance. `client` (needs confirmation)
+
+The excerpts for this page do not show the exact `createInstance` options, so check an app under `client` for the call. (needs confirmation)
+
+In the React prebuilt pages demo, `PayPalProvider` from `@paypal/react-paypal-js` loads the SDK scripts and creates an SDK instance from the `clientId` prop. It then makes that instance available to child components through React Context.
+
+For how the instance fits into the wider flow, see [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow). (needs confirmation)
+
+## Caller authentication on the sample routes
+
+The auth route handlers do not check who is calling them. The code shown reads no session, header or token from the incoming request. It only reads the `targetCustomerId` and `vaultId` query parameters on the client token route.
+
+Any client that can reach the sample server can therefore request the client ID and a client token. For what the sample server leaves out, see [Errors and moving beyond the sample](/server/errors-and-production). (needs confirmation)

@@ -1,0 +1,74 @@
+---
+title: "Run the samples locally"
+---
+
+Add sandbox credentials to a .env file, start the Node.js Express server and open localhost:8080 to try the PayPal v6 Web SDK samples.
+
+## Prerequisites
+
+- A PayPal developer, personal, or business account. You sign up or log in, then use the Developer Dashboard to get credentials and create sandbox accounts.
+- Git and npm, to clone the repository and run `npm install` and `npm start`.
+- A supported Node.js version. The server's `prestart` script runs a Node version check before it starts, but the required version is not shown in the sources (needs confirmation).
+
+## Get sandbox credentials
+
+1. Sign in to the [Developer Dashboard](https://developer.paypal.com/dashboard/).
+2. [Create a sandbox application](https://developer.paypal.com/dashboard/applications/sandbox/create) to obtain a **Client ID** and **Secret**.
+3. Keep the Client ID and Secret at hand for the next step. The server uses them to authenticate to PayPal.
+
+See [Credentials and client tokens](/getting-started/authentication) for how these credentials are used. (needs confirmation)
+
+## Configure the .env file
+
+Clone the repository, then create a `.env` file at the repository root from the `.env.sample` file:
+
+```bash
+git clone https://github.com/paypal-examples/v6-web-sdk-sample-integration.git
+cd v6-web-sdk-sample-integration
+cp .env.sample .env
+```
+
+
+
+Open `.env` in a text editor and set values for `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`.
+
+The server's `start` script loads this file from the repository root (`../../.env` relative to `server/node`).
+
+## Install and start the server
+
+The repository has a `server` folder with server implementations. This page uses the Node.js one:
+
+```bash
+cd server/node
+npm install
+npm start
+```
+
+
+
+`npm start` first runs the Node version check, then starts the server with `tsx --watch`, so it restarts when source files change.
+
+When the server is up, it logs `Node.js web server listening at: http://localhost:8080`. It listens on port 8080 and hostname `localhost` unless you set the `PORT` or `HOSTNAME` environment variables.
+
+If you set `NGROK_AUTHTOKEN`, the server also opens an ngrok tunnel and logs its URL. Without it, this step is skipped.
+
+## Open localhost:8080
+
+Go to [http://localhost:8080](http://localhost:8080). The server redirects `/` to `/client/index.html`, the entry point for the client examples, and serves the client folder statically.
+
+For what each example covers, see the [Overview](/getting-started/overview). (needs confirmation)
+
+## Try a first one-time payment
+
+1. On the examples page at localhost:8080, open a one-time payment example, such as the PayPal one.
+2. Start the payment from the page. The browser gets a client token from `GET /paypal-api/auth/browser-safe-client-token`, and the server creates the order through `POST /paypal-api/checkout/orders/create-order-for-one-time-payment`.
+3. Approve the payment in the PayPal window with a sandbox buyer account. You can create sandbox accounts in the Developer Dashboard.
+4. After approval, the order is captured through `POST /paypal-api/checkout/orders/:orderId/capture`.
+
+The order-creation route accepts an optional body with a `cart` of SKUs and quantities and a `currencyCode`. The server calculates the total from its product catalog, so the client cannot set prices.
+
+## Next steps
+
+- [Accept a PayPal one-time payment](/payment-guides/paypal-one-time-payment) - build the checkout with an order, a session and capture
+- [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow) - how the browser and server split the work
+- [Server routes and how the samples use them](/server/server-routes) - which route each example calls

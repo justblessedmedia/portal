@@ -1,0 +1,53 @@
+---
+title: "Overview"
+---
+
+This page explains what the PayPal v6 Web SDK sample repository contains, how the client apps and the Express server fit together, and which payment methods are demonstrated.
+
+## What this repository is
+
+The repository contains sample integrations for PayPal's v6 Web SDK. The README lists three things you can learn from it: making one-time payments with different payment methods such as PayPal and Venmo, saving payment methods for future transactions, and adding Pay Later messaging.
+
+It has two halves. A `client` folder holds demo apps, and a Node/Express server wraps the PayPal Server SDK and serves those client files.
+
+These are sample and demo code, not a library API.
+
+## Repository layout
+
+- `client` - per-payment-method HTML/JS apps (PayPal, Venmo, cards, Apple Pay, Google Pay, Fastlane, subscriptions, local payment methods), a TypeScript one-time-payment sample, and a React prebuilt-pages demo.
+- `client/components/localPaymentMethods` - sample integrations for local and alternative payment methods. Every sample follows the same structure and flow, and a single guide documents the shared setup.
+- `client/prebuiltPages/react` - a React sample that uses `PayPalProvider` from `@paypal/react-paypal-js` with routing across multiple checkout flows.
+- `server` - an Express.js backend that serves the client static files and exposes `/paypal-api` routes for auth tokens, orders, vault and payment tokens, subscriptions, eligibility and a product catalog.
+- `server/node` - the Node.js implementation. The README tells you to pick a server implementation from the `server` folder and follow its README; Node.js is the example given.
+
+The Node server redirects `/` to `/client/index.html`, serves the `client` directory under `/client`, and listens on port 8080 on `localhost` by default.
+
+## Payment methods covered
+
+- **PayPal and Venmo** one-time payments.
+- **Saved payment methods** for future transactions, including a session to edit saved PayPal methods (`createPayPalEditSavedPaymentSession`).
+- **Pay Later messaging**.
+- **Cards, Apple Pay, Google Pay, Fastlane and subscriptions** as separate per-method apps.
+- **Local payment methods** such as Afterpay, Alipay, Bancontact, BLIK, Boleto Bancario, Dragonpay, iDEAL and many more. Each sample lists a sandbox buyer country, currency, SDK component, eligibility key and session method.
+- **React prebuilt pages** covering PayPal, Venmo, Pay Later, guest card, card fields, subscriptions, save, PayPal Credit, Apple Pay and Google Pay.
+
+Many local payment method apps are near-identical templates with hardcoded test buyer countries and currencies.
+
+## How a client app talks to the server
+
+The server authenticates to PayPal with the sandbox Client ID and Secret from your `.env` file. Browsers do not receive the secret. Instead they call the server for a browser-safe credential.
+
+1. The browser app gets a credential from the server: `GET /paypal-api/auth/browser-safe-client-token` returns a short-lived token that works with every SDK feature, and `GET /paypal-api/auth/browser-safe-client-id` returns the static Client ID for a limited set of features.
+2. The app creates an SDK instance with `window.paypal.createInstance`, and can call `findEligibleMethods` to see which payment methods to offer.
+3. The app starts a payment session, for example `createPayPalOneTimePaymentSession`, and calls a server route such as `POST /paypal-api/checkout/orders/create-order-for-one-time-payment` to create an order.
+4. After buyer approval, the app captures the order through `POST /paypal-api/checkout/orders/:orderId/capture`.
+
+Order creation prices come from a server-side product catalog that maps SKUs to prices, so the client cannot manipulate pricing.
+
+## Where to go next
+
+- [Run the samples locally](/getting-started/quickstart) - add sandbox credentials and start the server
+- [Credentials and client tokens](/getting-started/authentication) - how the server and browsers authenticate
+- [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow) - SDK instance, sessions, orders and capture
+- [Server routes and how the samples use them](/server/server-routes) - which route each example calls
+- [Accept a PayPal one-time payment](/payment-guides/paypal-one-time-payment) - a first payment guide

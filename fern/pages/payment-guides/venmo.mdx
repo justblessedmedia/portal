@@ -1,0 +1,76 @@
+---
+title: "Accept Venmo payments"
+---
+
+This guide shows how Venmo fits into the v6 Web SDK sample integration, covering eligibility, loading the Venmo component, and order creation and capture.
+
+The Venmo-specific sample code was not among the files available for this page. Most of what follows comes from the React sample README and the general description of the client apps. Details that depend on the Venmo sample code are marked `(needs confirmation)`.
+
+## Eligibility
+
+Venmo is one of the payment methods the React multi-flow sample supports, alongside PayPal, Pay Later, cards, Apple Pay and Google Pay.
+
+The client apps use `findEligibleMethods` to decide which payment options to show. See [Checking eligible payment methods](/concepts/eligibility) for how that call works.
+
+The eligibility key for Venmo and the exact way the sample hides the button for ineligible buyers (needs confirmation).
+
+## Session setup
+
+Venmo is loaded as its own SDK component. In the React sample, `PayPalProvider` loads the core SDK script and the component scripts listed in its `components` prop, then creates an SDK instance from your `clientId`.
+
+Include `venmo-payments` in that list to load the Venmo button:
+
+```tsx
+<PayPalProvider
+  clientId={clientId}
+  components={[
+    "paypal-payments",
+    "venmo-payments",
+    "paypal-guest-payments",
+    "paypal-subscriptions",
+    "card-fields",
+    "paypal-messages",
+    "applepay-payments",
+    "googlepay-payments",
+  ]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+
+
+The README describes `venmo-payments` as the component for the Venmo button.
+
+In the plain HTML and JavaScript apps, the browser creates the SDK instance with `window.paypal.createInstance`. The client ID and client token it needs come from the server's browser-safe auth routes, `/paypal-api/auth/browser-safe-client-id` and `/paypal-api/auth/browser-safe-client-token`. See [Credentials and client tokens](/getting-started/authentication).
+
+The name of the session method that the Venmo sample calls (needs confirmation).
+
+## Order creation and capture
+
+Each client app calls the server's `/paypal-api` routes to create and capture orders. The one-time payment samples create the order through `/paypal-api/checkout/orders/create-order-for-one-time-payment`.
+
+Whether the Venmo sample uses this same route and what request body it sends (needs confirmation).
+
+For the general order, session and capture flow, see [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow). For a complete worked example of the same flow with PayPal, see [Accept a PayPal one-time payment](/payment-guides/paypal-one-time-payment). (needs confirmation)
+
+## Run the React sample
+
+To see Venmo running, start the backend and the React app. The backend serves on port 8080 and the React app on port 3000.
+
+```bash
+cd server/node
+npm install
+npm start
+```
+
+```bash
+cd client/prebuiltPages/react
+npm install
+npm start
+```
+
+
+
+The sample runs in PayPal sandbox mode, so use sandbox test accounts to complete transactions.

@@ -1,0 +1,67 @@
+---
+title: "Save and reuse a PayPal payment method"
+---
+
+This guide walks through saving a PayPal or card payment method with a setup token and payment token, editing saved methods, and paying with a saved method in the v6 Web SDK sample.
+
+The server-side steps are taken from the sample's vault route handlers. The browser-side steps are described only as far as the sample's client summary supports. For background on the concepts, see [Vault and saved payment methods](/concepts/vault-and-saved-payment-methods). (needs confirmation)
+
+## Create a setup token
+
+A setup token starts the vaulting flow. The sample server exposes two routes for it, and the browser calls the one that matches the payment method.
+
+- `POST /paypal-api/vault/create-setup-token-for-paypal-save-payment` creates a PayPal setup token.
+- `POST /paypal-api/vault/create-setup-token-for-card-save-payment` creates a card setup token.
+
+For PayPal, the handler sends a `paypal` payment source with these settings:
+
+- The vault instruction is `OnPayerApproval`.
+- The usage type is `Merchant`.
+- The `returnUrl` and `cancelUrl` come from the request's `referer` header, falling back to `https://www.example.com/success` and `https://www.example.com/cancel`.
+
+For a card, the handler sends a `card` payment source with the verification method `ScaWhenRequired`, the `Merchant` usage type, and the same `returnUrl` and `cancelUrl` handling.
+
+Each handler calls `createSetupToken` on the PayPal Server SDK's `VaultController` with a random `paypalRequestId`. It returns PayPal's result and status code to the browser unchanged.
+
+## Save the method
+
+The buyer approves saving the method in the browser, using the setup token from the previous step. The vault instruction is `OnPayerApproval`, so the method is saved once the buyer approves.
+
+The React sample lists a "PayPal Save (vault without purchase)" flow among its supported payment methods, so you can see the save flow end to end there.
+
+The excerpts for this page do not show the browser-side calls that present the approval. Read the saved payment methods sample under for the exact SDK calls (needs confirmation).
+
+## Create a payment token
+
+After the buyer approves, exchange the setup token for a payment token with `POST /paypal-api/vault/payment-token/create`. The request body must contain a `vaultSetupToken` string.
+
+```json
+{
+  "vaultSetupToken": "YOUR_SETUP_TOKEN_ID"
+}
+```
+
+The handler creates the payment token by sending the setup token's ID with the type `SetupToken`.
+
+When PayPal returns a payment token ID, the handler calls `savePaymentTokenToDatabase` and responds with `status: "SUCCESS"`, a description, `paymentTokenId` and `customerId`. Otherwise it responds with `status: "ERROR"` and the description "Failed to create payment token".
+
+`savePaymentTokenToDatabase` is an empty stub with a TODO, so you must implement storage yourself.
+
+The handler's comments say the payment token ID is long-lived and is used for future payments when the buyer is not present. They recommend storing it in your database and not returning it to the browser. Returning `paymentTokenId` and `customerId` to the browser is only for local testing of the saved payment methods flow. In production, keep them server-side.
+
+## Edit saved payment session
+
+The SDK instance exposes `createPayPalEditSavedPaymentSession`, which the client demos use for editing saved PayPal payment methods.
+
+The excerpts do not show its arguments or the callbacks it takes. Use the saved payment methods demo under as the reference (needs confirmation).
+
+## Pay with the saved method
+
+To pay with a saved method, the saved payment methods sample calls `POST /paypal-api/checkout/orders/create-order-for-paypal-saved-payment-methods` on the server.
+
+The sample notes that creating an order with a vault ID charges immediately.
+
+The route is listed on the server, but its handler was not part of the excerpts for this page. Check the server routes to see what it sends.
+
+- [Server routes and how the samples use them](/server/server-routes) - which route each example calls
+- [Errors and moving beyond the sample](/server/errors-and-production) - what to add before production

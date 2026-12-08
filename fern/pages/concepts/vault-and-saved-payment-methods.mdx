@@ -1,0 +1,64 @@
+---
+title: "Vault and saved payment methods"
+---
+
+This page explains how the sample integration saves a buyer's PayPal or card payment method with setup tokens and payment tokens, and how that saved method is reused later.
+
+## What the vault stores
+
+The vault keeps a buyer's payment method so a merchant can use it for later payments. The sample server saves two kinds of payment source: PayPal and card. Both are requested with the `Merchant` usage type.
+
+Saving happens in two steps. The server first creates a setup token and the buyer approves it. The server then exchanges that setup token for a payment token.
+
+The React sample lists a "PayPal Save (vault without purchase)" flow, which saves a method without making a purchase.
+
+## Setup tokens
+
+A setup token starts the save flow. The server exposes one route for each payment source:
+
+- `POST /paypal-api/vault/create-setup-token-for-paypal-save-payment` requests a PayPal setup token. Its experience context uses the request's `referer` header for the cancel and return URLs, falling back to example URLs. It sets the vault instruction to `OnPayerApproval`.
+- `POST /paypal-api/vault/create-setup-token-for-card-save-payment` requests a card setup token. It uses the same `referer`-based cancel and return URLs and sets the verification method to `ScaWhenRequired`.
+
+Each handler sends a new random UUID as the PayPal request ID, then returns PayPal's result and status code to the caller unchanged.
+
+## Payment tokens
+
+`POST /paypal-api/vault/payment-token/create` expects a JSON body with a `vaultSetupToken` string. The server asks PayPal to create a payment token from that setup token.
+
+```ts
+const { result, statusCode } = await vaultController.createPaymentToken({
+  paypalRequestId: randomUUID(),
+  body: {
+    paymentSource: {
+      token: {
+        id: vaultSetupToken,
+        type: VaultTokenRequestType.SetupToken,
+      },
+    },
+  },
+});
+```
+
+
+
+When PayPal returns a payment token ID, the handler calls `savePaymentTokenToDatabase`. In the sample this function is a TODO stub, so you implement the storage yourself. The source comments describe the payment token ID as a long-lived value for future payments when the buyer is not present. They say PayPal recommends storing it in your database and not returning it to the browser.
+
+For local testing only, the handler returns `status: "SUCCESS"`, `paymentTokenId` and `customerId` to the browser. The source notes that in production these values should stay server-side. If no token ID comes back, it responds with `status: "ERROR"` and the description "Failed to create payment token".
+
+## Paying with a saved method
+
+The server has order routes for vaulted payments:
+
+- `create-order-for-paypal-saved-payment-methods` (needs confirmation)
+- `create-order-for-paypal-one-time-payment-with-vault` (needs confirmation)
+- `create-order-for-apple-pay-one-time-payment-with-vault` (needs confirmation)
+
+All three are under `/paypal-api/checkout/orders/`.
+
+The client saved payment methods sample calls `create-order-for-paypal-saved-payment-methods`. The client code also uses `createPayPalEditSavedPaymentSession` for editing saved PayPal methods.
+
+For step-by-step implementation, see [Save and reuse a PayPal payment method](/payment-guides/saved-payment-methods-guide). For the general order and capture model, see [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow). (needs confirmation)
+
+## Vault ID orders charge immediately
+
+The saved payment methods sample notes that creating an order with a vault ID charges immediately. Create such an order only when you intend to take the payment at that moment.
