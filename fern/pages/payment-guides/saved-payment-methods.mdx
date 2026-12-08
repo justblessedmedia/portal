@@ -1,0 +1,69 @@
+---
+title: "Save and reuse payment methods"
+---
+
+This guide shows how to save a buyer's PayPal or card payment method with the sample Express backend, then pay with it and edit it later.
+
+Saving a payment method means your buyer doesn't have to re-enter details every time they come back. The flow has three server-side stages: create a setup token, turn it into a payment token, and use that saved method for later payments. The vault routes live in.
+
+## Create a setup token
+
+A setup token is the first step. It asks PayPal to start saving a payment method, and the buyer then approves it in the browser. The sample backend has one route for each type of method:
+
+- `POST /paypal-api/vault/create-setup-token-for-paypal-save-payment` creates a setup token for a PayPal account.
+- `POST /paypal-api/vault/create-setup-token-for-card-save-payment` creates a setup token for a card.
+
+For PayPal, the handler sets the vault instruction to `OnPayerApproval`, so the method is saved once the buyer approves. It also sets the usage type to `Merchant`.
+
+For cards, the handler sets the verification method to `ScaWhenRequired`, so strong customer authentication runs only when it's needed. The usage type is also `Merchant`.
+
+Both handlers use the request's `referer` header as the cancel and return URL. If there's no referer, they fall back to `https://www.example.com/cancel` and `https://www.example.com/success`. Each call also gets a fresh random `paypalRequestId`.
+
+```ts
+const { result, statusCode } = await vaultController.createSetupToken({
+  body: setupTokenRequestBody,
+  paypalRequestId: randomUUID(),
+});
+
+response.status(statusCode).json(result);
+```
+
+
+
+## Save the payment method
+
+Next, the buyer approves saving their method in the browser. The setup token from the previous step is what ties that approval to your request. The React sample lists "PayPal Save (vault without purchase)" among its flows, so you can see a save-only checkout there.
+
+The browser pieces of the sample are plain HTML/JS apps that call your server's `/paypal-api` routes. They create the SDK instance with `window.paypal.createInstance`.
+
+The exact SDK session call that consumes the setup token isn't shown in the material for this page. Browse the saved payment methods sample in the `client` folder to see it end to end.
+
+## Create payment token
+
+Once the buyer has approved, exchange the setup token for a payment token. Send `POST /paypal-api/vault/payment-token/create` with a JSON body containing `vaultSetupToken`. The handler validates the body with `zod` and calls PayPal's vault API with the setup token as the source.
+
+```json
+{ "vaultSetupToken": "YOUR_SETUP_TOKEN_ID" }
+```
+
+
+
+If PayPal returns a token ID, the route responds with `status: "SUCCESS"`, a description, `paymentTokenId` and `customerId`. If not, it responds with `status: "ERROR"` and the description "Failed to create payment token".
+
+The payment token ID is long-lived, and you can use it for future payments when the buyer isn't present. The sample's comments recommend storing it in your database and not returning it to the browser. The sample returns it only to make local testing easier. In production, keep it server-side.
+
+The database step is a stub. `savePaymentTokenToDatabase` is a TODO you need to implement yourself.
+
+## Pay with a saved method
+
+When a buyer comes back, you can pay with the saved method. The sample backend exposes `POST /paypal-api/checkout/orders/create-order-for-paypal-saved-payment-methods` for this, and the client apps call it.
+
+Heads up: the saved payment methods sample notes that creating an order with a vault ID charges immediately. Only create that order when you're ready to take the payment.
+
+The backend also has vault-aware order routes for other flows. They include `create-order-for-paypal-one-time-payment-with-vault` and `create-order-for-apple-pay-one-time-payment-with-vault`.
+
+## Edit saved payment methods
+
+Buyers will want to update or remove what you've saved. The client sample uses `createPayPalEditSavedPaymentSession` from the v6 Web SDK for this, and it gets its orders from the saved payment methods route described above.
+
+The material for this page doesn't show the session's options or callbacks. Read the saved payment methods sample in the `client` folder for the full wiring.

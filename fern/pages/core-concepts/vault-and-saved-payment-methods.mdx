@@ -1,0 +1,69 @@
+---
+title: "Vault, setup tokens and payment tokens"
+---
+
+This page explains how the sample integration saves a buyer's payment method with the PayPal vault and reuses it later, including when a vault ID causes an immediate charge.
+
+## What the vault is
+
+The vault is how you save a payment method so you can use it again later. Saving once means your buyer doesn't have to re-enter details every time. The sample server wraps PayPal's `VaultController` from the PayPal Server SDK and exposes three vault routes under `/paypal-api/vault`: two that create setup tokens and one that creates a payment token.
+
+Saving happens in two steps. First you create a setup token, then you turn it into a payment token. The next two sections walk through each step.
+
+## Setup tokens
+
+A setup token starts the save flow. The buyer approves saving their payment method, and PayPal gives you back a token that stands for that pending approval.
+
+The server has one route per payment source:
+
+- `POST /paypal-api/vault/create-setup-token-for-paypal-save-payment` creates a setup token for PayPal.
+- `POST /paypal-api/vault/create-setup-token-for-card-save-payment` creates a setup token for a card.
+
+Both handlers set the return and cancel URLs to the request's `referer` header. If there's no referer, they fall back to `https://www.example.com/success` and `https://www.example.com/cancel`. Both also send a fresh random UUID as the PayPal request ID and respond with PayPal's status code and result.
+
+## Payment tokens
+
+Once the buyer has approved, you exchange the setup token for a payment token. That's what the `POST /paypal-api/vault/payment-token/create` route does. It expects a JSON body with a `vaultSetupToken` string, then asks PayPal to create a payment token from a token source of type setup token.
+
+The payment token ID is a long-lived value for making future payments when the buyer isn't present. The sample's comments recommend storing it in your database and not returning it to the browser. The sample calls a `savePaymentTokenToDatabase` function, but that function is a TODO stub for you to implement.
+
+On success, the route responds with `status: "SUCCESS"`, a description, the `paymentTokenId` and the `customerId`. If PayPal returns no token ID, it responds with `status: "ERROR"` and the description "Failed to create payment token".
+
+<Warning>
+The sample returns `paymentTokenId` and `customerId` to the browser only so you can test the saved payment methods flow locally. In production, keep these values server-side.
+</Warning>
+
+## Saving PayPal versus cards
+
+The two setup token routes differ in a few request settings. Here's how they compare:
+
+| Setting | PayPal | Card |
+| --- | --- | --- |
+| Payment source | `paypal` | `card` |
+| Vault instruction | `OnPayerApproval` | Not set |
+| Verification method | Not set | `ScaWhenRequired` |
+| Usage type | `Merchant` | `Merchant` |
+
+
+
+In other words, the PayPal setup token asks PayPal to vault the method when the payer approves. The card setup token asks for strong customer authentication (SCA) when it's required.
+
+The React sample also lists "PayPal Save (vault without purchase)" among its flows. That's a way to save a method without buying anything.
+
+## Paying with a saved method
+
+The orders routes are where saved methods meet checkout. The server exposes order routes whose names refer to the vault and saved payment methods:
+
+- `POST /paypal-api/checkout/orders/create-order-for-paypal-one-time-payment-with-vault`
+- `POST /paypal-api/checkout/orders/create-order-for-paypal-saved-payment-methods`
+- `POST /paypal-api/checkout/orders/create-order-for-apple-pay-one-time-payment-with-vault`
+
+
+
+The shared order request schema accepts an optional `vaultId` string alongside the cart, intent, currency code and optional return and cancel URLs.
+
+On the client, the saved payment methods sample calls the saved-payment-methods order route. The client's public surface also includes `createPayPalEditSavedPaymentSession`.
+
+## Immediate charge caveat
+
+Here's the one to watch for: creating an order with a vault ID charges immediately. The saved payment methods sample calls this out, so don't wire a vault ID into order creation unless you want the buyer charged at that moment.

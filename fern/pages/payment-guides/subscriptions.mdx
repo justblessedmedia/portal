@@ -1,0 +1,84 @@
+---
+title: "Create subscriptions"
+---
+
+This guide shows how to start a PayPal subscription with the sample server's billing and products routes, and how the client samples load the subscription component.
+
+You'll work with two small server routes. One lists your sample products, and the other creates a subscription. Knowing what each does helps you wire up your own client.
+
+## Product catalog route
+
+The sample server exposes `GET /paypal-api/products`. It returns the full product catalog as JSON with a `200` status. The handler just calls `getAllProducts()` and sends back the result.
+
+The route takes no parameters, so you can call it straight from the browser to populate a product list. The catalog's contents live in `productCatalog`, which wasn't included in the source material for this page.
+
+```js
+const response = await fetch("/paypal-api/products");
+const products = await response.json();
+```
+
+## Create a subscription
+
+To start a subscription, send a `POST` to `/paypal-api/billing/create-subscription`. The route is registered in the server's route surface.
+
+A subscription needs a billing plan, so the handler first works out which plan to use:
+
+- If the `PAYPAL_SUBSCRIPTION_PLAN_ID` environment variable is set, the handler uses that plan.
+- If it isn't set, the handler creates a new plan on the fly. If that plan comes back without an ID, the handler throws "Failed to create subscription billing plan".
+
+Once it has a plan ID, the handler calls the Server SDK's `createSubscription` with that `planId`. It sets `prefer: "return=minimal"` and a fresh random UUID as the `paypalRequestId`. It then sends PayPal's status code and result back to the caller as JSON.
+
+### The default sample plan
+
+When no plan ID is configured, the handler first creates a product and then a plan on it.
+
+- **Product:** "Sample Subscription Product", type `SERVICE`, category `SOFTWARE`.
+- **Plan:** "Sample Monthly Plan", active, billed every one month at a fixed `9.99` USD.
+- **Billing cycle:** a single regular cycle with `totalCycles` set to `0`.
+- **Payment preferences:** automatic billing of outstanding amounts, a `0.00` USD setup fee, and a payment failure threshold of `3`.
+
+Because the plan is built inside the request, every call without `PAYPAL_SUBSCRIPTION_PLAN_ID` creates a new product and plan. Set the variable to reuse one plan.
+
+## Client flow
+
+On the browser side, the subscription flow starts by loading the right SDK component. In the React sample, `PayPalProvider` from `@paypal/react-paypal-js` loads the v6 SDK for you. Include `paypal-subscriptions` in its `components` list to get the subscription buttons.
+
+```tsx
+<PayPalProvider
+  clientId={clientId}
+  components={["paypal-subscriptions"]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+The sample's own provider lists several components at once, with `paypal-subscriptions` among them. The snippet above is trimmed to the one that matters here.
+
+The `client` folder also holds a standalone subscriptions demo alongside the other per-payment-method apps. Each of these apps calls the server's `/paypal-api` routes. `client`
+
+The excerpts for this page don't show the subscription demo's client code, so the exact SDK session calls aren't covered here. The server side is clear: the browser needs a way to hit `POST /paypal-api/billing/create-subscription` and use the returned subscription result.
+
+## Run the sample
+
+You'll need sandbox credentials first. Add `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET` to your `.env` file, as the React sample's README describes. Optionally, add `PAYPAL_SUBSCRIPTION_PLAN_ID` to reuse an existing plan instead of creating a new one per request.
+
+Then start the backend in one terminal:
+
+```bash
+cd server/node
+npm install
+npm start
+```
+
+The React sample needs a second terminal for the frontend.
+
+```bash
+cd client/prebuiltPages/react
+npm install
+npm start
+```
+
+The frontend runs at `http://localhost:3000` and the backend at `http://localhost:8080`. The Vite dev server proxies `/paypal-api` requests to the backend.
+
+Open the Home page (`/`), which links to every flow, and pick the subscriptions one. That page uses sandbox mode, so use sandbox test accounts to complete the flow.

@@ -1,0 +1,78 @@
+---
+title: "Overview"
+---
+
+This page explains what the PayPal v6 Web SDK sample integration covers, how the client demos and the Express server fit together, and which payment methods have a demo.
+
+## What this repository is
+
+Welcome! This repository holds sample integrations for PayPal's v6 Web SDK. It's reference code you can read, run and borrow from.
+
+The samples show you how to:
+
+- make one-time payments with different payment methods like PayPal and Venmo
+- save payment methods for future transactions
+- add Pay Later messaging
+
+Most of this is sample and demo code rather than a library API, so treat it as a starting point for your own integration.
+
+## What's included
+
+The repository has two main parts: a `client` folder and a `server` folder.
+
+- **Client demos.** Per-payment-method HTML and JS apps for PayPal, Venmo, cards, Apple Pay, Google Pay, Fastlane, subscriptions and local payment methods. There's also a TypeScript one-time-payment sample and a React prebuilt-pages demo.
+- **Express server.** A Node/Express backend that wraps the PayPal Server SDK. It serves the client static files and exposes `/paypal-api` routes for auth tokens, orders, vault and payment tokens, subscriptions, eligibility and a product catalog.
+- **Node server implementation.** The `server/node` folder is the Node.js Express server. It serves API endpoints and the HTML examples from the client directory.
+
+## How the client and server work together
+
+Your browser code never needs your Secret, and that's the main reason the two halves exist. Here's how they cooperate.
+
+1. **The server authenticates to PayPal.** It uses a sandbox Client ID and Secret taken from a `.env` file (`PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`).
+2. **The browser gets safe credentials.** The client calls `GET /paypal-api/auth/browser-safe-client-token` for a short-lived client token that works with every Web SDK feature, or `GET /paypal-api/auth/browser-safe-client-id` for the static Client ID, which works with a limited set of features.
+3. **The client creates an SDK instance.** Demos start from `window.paypal.createInstance`, then use calls such as `findEligibleMethods` and session creators like `createPayPalOneTimePaymentSession`.
+4. **The server creates and captures orders.** Client apps call routes such as `POST /paypal-api/checkout/orders/create-order-for-one-time-payment` and `POST /paypal-api/checkout/orders/:orderId/capture`.
+5. **Pricing stays on the server.** The server keeps a product catalog that maps SKUs to prices, so the client can't manipulate pricing.
+
+The server also mounts the client folder as static files under `/client`, and it serves the examples index at `/`.
+
+The sample's own routes show no caller authentication, so keep them for local sandbox work.
+
+## Payment methods covered
+
+Here's what has a demo.
+
+- **PayPal, Venmo, cards, Apple Pay, Google Pay, Fastlane and subscriptions.** Each has its own per-payment-method client app.
+- **Saved payment methods.** The server provides vault routes for setup tokens and payment tokens, such as `POST /paypal-api/vault/create-setup-token-for-paypal-save-payment` and `POST /paypal-api/vault/payment-token/create`.
+- **Cards with 3DS.** The server has a route for card orders with 3DS, `create-order-for-card-one-time-payment-with-3ds`.
+- **Local payment methods.** A shared guide lists each method with its sandbox currency, buyer country, SDK component, eligibility key and session method. Examples include Afterpay (`AUD`, Australia), Bancontact (`EUR`, Belgium), BLIK (`PLN`, Poland), Boleto Bancario (`BRL`, Brazil) and Dragonpay (`PHP`, Philippines).
+- **React prebuilt pages.** The React sample covers PayPal, Venmo, Pay Later, guest card, Card Fields, subscriptions, PayPal Save, PayPal Credit, Apple Pay and Google Pay.
+
+A few caveats are worth knowing up front:
+
+- Many local payment method apps are near-identical templates with hardcoded test buyer countries and currencies.
+- Creating an order with a vault ID in the saved payment methods sample charges immediately.
+- The Google Pay 3DS sample says its capture-on-result logic is an example only.
+- Apple Pay in the React demo needs Safari on a supported Apple device and an HTTPS origin.
+
+## Who the samples are for
+
+These samples are for developers integrating PayPal's v6 Web SDK into web applications, whether you're a merchant or an integrator, who want working reference code. To run them, you'll need a PayPal developer, personal or business account, and a sandbox application that gives you a Client ID and Secret.
+
+## Where to go next
+
+You're ready to try it. The quickest path from the README looks like this:
+
+```bash
+git clone https://github.com/paypal-examples/v6-web-sdk-sample-integration.git
+cd v6-web-sdk-sample-integration
+cp .env.sample .env
+# add PAYPAL_SANDBOX_CLIENT_ID and PAYPAL_SANDBOX_CLIENT_SECRET to .env
+cd server/node
+npm install
+npm start
+```
+
+Then open [http://localhost:8080](http://localhost:8080) to see the client examples.
+
+For the React demo, run the Node backend and then start the React app from `client/prebuiltPages/react`. The frontend runs at `http://localhost:3000` and proxies `/paypal-api` requests to the backend on port 8080.

@@ -1,0 +1,158 @@
+---
+title: "React prebuilt pages"
+---
+
+This guide shows how to use PayPalProvider and the React demo to add PayPal checkout to a React app.
+
+The React demo is a good place to start if you build with React. It shows several PayPal payment flows working together, using PayPal's React component library, `react-paypal-js`.
+
+## Setup
+
+Before you write any code, it helps to know what the demo is built on. That way your own app can match it.
+
+The demo uses React, TypeScript, Vite, React Router DOM, `@paypal/react-paypal-js` and the server-side `@paypal/paypal-server-sdk`. The README lists these versions:
+
+| Technology | Version |
+| --- | --- |
+| React | 19.2.5 |
+| Vite | 8.0.8 |
+| TypeScript | 6.0.2 |
+| React Router DOM | 7.14.0 |
+| `@paypal/react-paypal-js` | 10.1.0 |
+| `@paypal/paypal-server-sdk` | 2.1.0 |
+| react-error-boundary | 6.1.1 |
+
+You'll need a few things in place first:
+
+- Node.js 20.19 or later, which Vite 8 requires.
+- A PayPal developer account for sandbox credentials.
+- A `.env` file with `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`. The demo README points to the root README for the full steps.
+
+The demo covers PayPal, Venmo, Pay Later, PayPal Basic Card (guest card), PayPal Advanced Card (Card Fields), PayPal Subscriptions, PayPal Save (vault without purchase), PayPal Credit, Apple Pay and Google Pay.
+
+## PayPalProvider
+
+`PayPalProvider` from `@paypal/react-paypal-js` is the piece that gets you started. Mount it once, near the top of your app, and it takes care of loading the v6 SDK for you.
+
+When it mounts, it does the following:
+
+1. Loads the core SDK script from PayPal's CDN.
+2. Loads the component scripts listed in the `components` prop.
+3. Creates an SDK instance with the `clientId` you provide.
+4. Makes the SDK available to child components through React Context.
+
+Here's how the demo sets it up in `src/App.tsx`:
+
+```tsx
+// src/App.tsx
+<PayPalProvider
+  clientId={clientId}
+  components={[
+    "paypal-payments",
+    "venmo-payments",
+    "paypal-guest-payments",
+    "paypal-subscriptions",
+    "card-fields",
+    "paypal-messages",
+    "applepay-payments",
+    "googlepay-payments",
+  ]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+The `components` prop decides which payment methods and features get loaded, so only list what you plan to use. The demo's values mean:
+
+- `paypal-payments`: PayPal and Pay Later buttons
+- `venmo-payments`: Venmo button
+- `paypal-guest-payments`: guest card payment button
+- `paypal-subscriptions`: subscription buttons
+- `card-fields`: Card Fields, the advanced card payment UI
+- `paypal-messages`: PayPal Messages promotional component
+- `applepay-payments`: Apple Pay button and one-time payment session support
+- `googlepay-payments`: Google Pay button and one-time payment session support
+
+The `clientId` comes from the server. Browsers get a browser-safe client ID from the `/paypal-api/auth/browser-safe-client-id` route, and a client token from `/paypal-api/auth/browser-safe-client-token`. `client`@8c60d0d0ba7f26f1cb509e7dc66d82da43cf894a
+
+### Apple Pay and Google Pay
+
+These two methods need a bit more than the provider. For Apple Pay, you need Safari on a supported Apple device, an HTTPS origin, Apple Pay merchant and domain setup for your testing domain, and Apple Pay JS loaded in `index.html`:
+
+```html
+<script
+  crossorigin
+  src="https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js"
+></script>
+```
+
+## Types
+
+The demo keeps its shared TypeScript types in `src/types/index.ts`. They describe the storefront side of the demo: products, prices, cart items and the result modal.
+
+```ts
+export interface ProductItem {
+  id: number;
+  sku: string;
+  name: string;
+  description: string;
+  icon: string;
+  price?: number;
+  image: {
+    src: string;
+    alt: string;
+  };
+  quantity: number;
+}
+export interface ProductPrice {
+  sku: string;
+  price: string;
+}
+export interface CartItem {
+  sku: string;
+  quantity: number;
+}
+export interface ModalContent {
+  title: string;
+  message: string;
+}
+
+export type ModalType = "success" | "cancel" | "error" | null;
+```
+
+- `ProductItem` describes a catalog product: id, SKU, name, description, icon, an optional price, an image with `src` and `alt`, and a quantity.
+- `ProductPrice` pairs a `sku` with a price string.
+- `CartItem` holds a `sku` and a `quantity`.
+- `ModalContent` is a `title` and a `message` for the result dialog.
+- `ModalType` is `"success"`, `"cancel"`, `"error"` or `null`.
+
+## Running the demo
+
+The demo needs two servers running at the same time: the Node.js backend and the React frontend. The backend creates orders and hands out client credentials, so the frontend can't do much without it.
+
+Start the backend in the first terminal:
+
+```bash
+cd server/node
+npm install
+npm start
+```
+
+Then start the React app in a second terminal:
+
+```bash
+cd client/prebuiltPages/react
+npm install
+npm start
+```
+
+
+
+The frontend runs at http://localhost:3000 and the backend at http://localhost:8080. The Vite dev server proxies `/paypal-api` requests to the backend on port 8080.
+
+### Explore the code
+
+Once it's running, open the Home page (`/`). It links to every flow. To read the code, browse `client/prebuiltPages/react/src/`. The per-flow checkout wrappers that use `react-paypal-js` live in `src/paymentFlowCheckoutPages/`, and routing and SDK setup are in `src/App.tsx`.
+
+If you'd rather not set anything up first, the README links to a deployed demo that runs in PayPal sandbox mode. Use sandbox test accounts to complete transactions.

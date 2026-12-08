@@ -1,0 +1,106 @@
+---
+title: "Using the /paypal-api routes"
+---
+
+This guide shows how to call the sample server's /paypal-api routes, pick the right order-creation route, and read request and response shapes straight from the route handlers.
+
+The sample server keeps your PayPal credentials on the backend and gives the browser a small set of routes to call. If you know which route does what, the client examples are much easier to follow.
+
+## Route groups
+
+All routes are registered in one Express router, so `server/node/src/routes/index.ts` is the place to look when you want the full list.
+
+- **Auth** (GET): `/paypal-api/auth/browser-safe-client-token` and `/paypal-api/auth/browser-safe-client-id`.
+- **Orders** (under `/paypal-api/checkout/orders`): several `create-order-for-...` POST routes, a GET to fetch an order, and POST routes to capture one.
+- **Vault** (POST): `/paypal-api/vault/create-setup-token-for-paypal-save-payment`, `/paypal-api/vault/create-setup-token-for-card-save-payment` and `/paypal-api/vault/payment-token/create`.
+- **Billing** (POST): `/paypal-api/billing/create-subscription`.
+- **Payments** (POST): `/paypal-api/payments/find-eligible-methods`.
+- **Products** (GET): `/paypal-api/products`.
+
+## Choosing an order-creation route
+
+There are eight order-creation routes. Each one is a separate POST route, so choosing a route is how you choose the kind of order you create.
+
+| Route (after `/paypal-api/checkout/orders/`) | Handler |
+| --- | --- |
+| `create-order-for-one-time-payment` | `createOrderForOneTimePaymentRouteHandler` |
+| `create-order-for-paypal-one-time-payment-with-redirect` | `createOrderForPayPalOneTimePaymentRouteHandler` |
+| `create-order-for-paypal-one-time-payment-with-vault` | `createOrderForPayPalOneTimePaymentWithVaultRouteHandler` |
+| `create-order-for-paypal-saved-payment-methods` | `createOrderForSavedPaymentMethodsRouteHandler` |
+| `create-order-for-apple-pay-one-time-payment-with-vault` | `createOrderForApplePayOneTimePaymentWithVaultRouteHandler` |
+| `create-order-for-one-time-payment-with-shipping` | `createOrderForOneTimePaymentWithShippingRouteHandler` |
+| `create-order-for-card-with-single-use-token` | `createOrderForCardWithSingleUseTokenRouteHandler` |
+| `create-order-for-card-one-time-payment-with-3ds` | `createOrderForCardWithThreeDSecureRouteHandler` |
+
+
+
+Here's how the two plainest variants differ:
+
+- **`create-order-for-one-time-payment`** builds one purchase unit from your cart. It adds no `paymentSource`, so it's the plain starting point. It also accepts an optional `processingInstruction`.
+- **`create-order-for-paypal-one-time-payment-with-redirect`** builds the same purchase unit and adds a PayPal `paymentSource` with an `experienceContext`. That context sets the `returnUrl` and `cancelUrl`, a `userAction` of Continue, and a shipping preference of NoShipping. If you don't send the URLs, the handler falls back to the request's `referer` header, then to an example.com URL.
+
+The same request schema also accepts an optional `vaultId`. The vault, saved-payment-method, Apple Pay, shipping and card variants live further into `ordersRouteHandler.ts`. Open the handler for the route you're calling to see exactly what it sends to PayPal.
+
+Every create-order handler I was shown sends the order to PayPal with `prefer: "return=minimal"` and returns PayPal's status code and result as JSON.
+
+## Capture and fetch routes
+
+Once a buyer approves an order, you need to get at it and capture it. Three routes handle that: `GET /paypal-api/checkout/orders/:orderId` fetches an order, `POST /paypal-api/checkout/orders/:orderId/capture` captures it, and `POST /paypal-api/checkout/orders/:orderId/capture-ach-wallet` handles the ACH wallet variant.
+
+They're wired to `getOrderRouteHandler`, `captureOrderRouteHandler` and `captureAchWalletOrderRouteHandler`, all exported from `ordersRouteHandler.ts`. The order ID goes in the URL path as `:orderId`.
+
+## Vault and billing routes
+
+Saving a payment method takes two steps: create a setup token, then turn it into a payment token.
+
+**Create a setup token.** Both setup-token routes ignore the request body. They use the `referer` header for the `returnUrl` and `cancelUrl`, falling back to example.com URLs. Both set the usage type to Merchant.
+
+- The PayPal route sets the vault instruction to on-payer-approval.
+- The card route sets the verification method to SCA when required.
+
+**Create a payment token.** `POST /paypal-api/vault/payment-token/create` expects a JSON body with a string `vaultSetupToken`.
+
+```json
+{ "vaultSetupToken": "YOUR_SETUP_TOKEN_ID" }
+```
+
+When PayPal returns a token ID, the handler responds with this shape.
+
+```json
+{
+  "status": "SUCCESS",
+  "description": "Payment token saved to database for future transactions",
+  "paymentTokenId": "...",
+  "customerId": "..."
+}
+```
+
+If no ID comes back, you get `status: "ERROR"` and a description of "Failed to create payment token".
+
+The payment token is a long-lived value for future payments when the buyer isn't present. The code comments recommend storing it in your database and not returning it to the browser. The sample returns it only to make the saved-payment-methods flow easy to test locally. The `savePaymentTokenToDatabase` function is a TODO stub, so you'll add your own storage.
+
+**Create a subscription.** `POST /paypal-api/billing/create-subscription` doesn't read a request body. It uses the `PAYPAL_SUBSCRIPTION_PLAN_ID` environment variable if it's set. Otherwise it creates a sample product and a monthly billing plan at 9.99 USD, then creates the subscription with that plan ID. The response is PayPal's status code and result.
+
+## Reading shapes from the route handlers
+
+The handlers are short, and they're the best reference for request and response shapes. Look for two things:
+
+- **A zod schema.** Handlers that read a body validate it with zod. In `ordersRouteHandler.ts`, `OneTimePaymentSchema` defines the order-creation body.
+- **What's passed to the controller.** The object handed to the PayPal Server SDK shows what PayPal receives. The handler's final `response.status(statusCode).json(...)` line shows what you get back.
+
+Here's what `OneTimePaymentSchema` tells you. Every field has a default or is optional, so an empty body works.
+
+- `cart` is an array of `{ sku, quantity }`. Each `sku` must be one of the catalog products, and `quantity` is an integer from 1 to 10. If you omit `cart`, it defaults to two of the first product and one of the second.
+- `intent` defaults to the SDK's Capture value.
+- `currencyCode` is a three-character string that defaults to `USD`.
+- `processingInstruction`, `returnUrl`, `cancelUrl` and `vaultId` are optional.
+
+The server works out each item's name and price from its product catalog and calculates the total for you. You send SKUs and quantities, not amounts. Call `GET /paypal-api/products` to see the products you can use.
+
+Here's a request adapted from that schema. Swap in a real SKU from the products route:
+
+```bash
+curl -X POST http://localhost:8080/paypal-api/checkout/orders/create-order-for-one-time-payment \
+  -H "Content-Type: application/json" \
+  -d '{"cart":[{"sku":"YOUR_SKU","quantity":1}],"currencyCode":"USD"}'
+```

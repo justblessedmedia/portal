@@ -1,0 +1,120 @@
+instances:
+- url: just-blessed-media-s-team.docs.buildwithfern.com
+title: just-blessed-media-s-team | Documentation
+layout:
+  searchbar-placement: header
+  page-width: full
+  tabs-placement: header
+navigation:
+- tab: docs
+  layout:
+  - page: Welcome
+    path: docs/pages/welcome.mdx
+  - section: Get started
+    slug: get-started
+    contents:
+    - page: Overview
+      path: ./pages/get-started/overview.mdx
+      slug: overview
+    - page: Run the samples locally
+      path: ./pages/get-started/quickstart.mdx
+      slug: quickstart
+    - page: Credentials and client tokens
+      path: ./pages/get-started/credentials-and-tokens.mdx
+      slug: credentials-and-tokens
+  - section: Core concepts
+    slug: core-concepts
+    contents:
+    - page: How the v6 Web SDK works
+      path: ./pages/core-concepts/how-the-v6-sdk-works.mdx
+      slug: how-the-v6-sdk-works
+    - page: Checking eligible payment methods
+      path: ./pages/core-concepts/eligibility.mdx
+      slug: eligibility
+    - page: Vault, setup tokens and payment tokens
+      path: ./pages/core-concepts/vault-and-saved-payment-methods.mdx
+      slug: vault-and-saved-payment-methods
+  - section: Payment guides
+    slug: payment-guides
+    contents:
+    - page: Accept a PayPal one-time payment
+      path: ./pages/payment-guides/paypal-one-time-payment.mdx
+      slug: paypal-one-time-payment
+    - page: One-time payment in TypeScript
+      path: ./pages/payment-guides/typescript-one-time-payment.mdx
+      slug: typescript-one-time-payment
+    - page: Accept card payments with 3D Secure
+      path: ./pages/payment-guides/card-payments-3ds.mdx
+      slug: card-payments-3ds
+    - page: Accept Venmo payments
+      path: ./pages/payment-guides/venmo-payments.mdx
+      slug: venmo-payments
+    - page: Accept Apple Pay and Google Pay
+      path: ./pages/payment-guides/apple-pay-google-pay.mdx
+      slug: apple-pay-google-pay
+    - page: Add Fastlane
+      path: ./pages/payment-guides/fastlane.mdx
+      slug: fastlane
+    - page: Accept local payment methods
+      path: ./pages/payment-guides/local-payment-methods.mdx
+      slug: local-payment-methods
+    - page: Save and reuse payment methods
+      path: ./pages/payment-guides/saved-payment-methods.mdx
+      slug: saved-payment-methods
+    - page: Create subscriptions
+      path: ./pages/payment-guides/subscriptions.mdx
+      slug: subscriptions
+    - page: React prebuilt pages
+      path: ./pages/payment-guides/react-prebuilt-pages.mdx
+      slug: react-prebuilt-pages
+  - section: Sample server
+    slug: sample-server
+    contents:
+    - page: Sample server architecture
+      path: ./pages/sample-server/server-architecture.mdx
+      slug: server-architecture
+    - page: Using the /paypal-api routes
+      path: ./pages/sample-server/paypal-api-routes.mdx
+      slug: paypal-api-routes
+    - page: From sample to production
+      path: ./pages/sample-server/from-sample-to-production.mdx
+      slug: from-sample-to-production
+- tab: changelog
+  layout:
+  - changelog: docs/changelog
+    title: Changelog
+    slug: changelog
+colors:
+  accent-primary:
+    light: '#008700'
+    dark: '#4ADE80'
+  background:
+    light: '#FFFFFF'
+    dark: '#111113'
+  border:
+    light: '#E5E7EB'
+    dark: '#222325'
+theme:
+  page-actions: toolbar
+  footer-nav: minimal
+logo:
+  dark: docs/assets/logo-dark.svg
+  light: docs/assets/logo.svg
+  height: 20
+favicon: docs/assets/favicon.svg
+css:
+- styles.css
+- docs/assets/onboarding-theme.css
+typography:
+  headingsFont:
+    name: Inter
+  bodyFont:
+    name: Inter
+ai-search: {}
+tabs:
+  docs:
+    display-name: Guides
+    skip-slug: true
+  changelog:
+    display-name: Changelog
+    skip-slug: true

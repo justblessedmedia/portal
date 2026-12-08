@@ -1,0 +1,85 @@
+---
+title: "Run the samples locally"
+---
+
+This quickstart walks you through adding sandbox credentials, starting the Node.js server and opening the PayPal v6 Web SDK examples at localhost:8080.
+
+You'll be up and running in a handful of steps. Each one builds on the last, so take them in order.
+
+## Prerequisites
+
+Before you write or run anything, you need a PayPal account. It's what gives you access to sandbox credentials, and those let the server talk to PayPal. A developer, personal, or business account all work.
+
+You'll also need Git and Node.js with npm to clone the repository and run the server. The server runs a Node version check before it starts (`npm start` triggers a `prestart` script that runs `check-node-version`), so if your Node version isn't supported, you'll see that check fail.
+
+## Get sandbox credentials
+
+The server uses a sandbox Client ID and Secret to authenticate with PayPal, so you'll grab those first.
+
+1. Sign up for or log in to a PayPal account.
+2. Visit the [Developer Dashboard](https://developer.paypal.com/dashboard/) to obtain credentials and make sandbox accounts.
+3. [Create a sandbox application](https://developer.paypal.com/dashboard/applications/sandbox/create). It gives you a **Client ID** and a **Secret**.
+
+Keep that page handy. You'll paste both values into a file in the next step.
+
+## Configure the .env file
+
+The server reads your credentials from a `.env` file at the root of the repository. Setting it up now means the server can start without errors.
+
+Clone the repository, then copy the sample file:
+
+```bash
+git clone https://github.com/paypal-examples/v6-web-sdk-sample-integration.git
+cd v6-web-sdk-sample-integration
+cp .env.sample .env
+```
+
+
+
+Open `.env` in a text editor and add values for these two variables, using the Client ID and Secret from your sandbox app:
+
+- `PAYPAL_SANDBOX_CLIENT_ID`
+- `PAYPAL_SANDBOX_CLIENT_SECRET`
+
+The browser never sees your Secret. The server exposes a browser-safe client ID and a short-lived client token through its `/paypal-api/auth` routes instead.
+
+## Install and start the server
+
+The repository includes a server for each implementation in the `server` folder. This quickstart uses the Node.js one.
+
+```bash
+cd server/node
+npm install
+npm start
+```
+
+
+
+`npm start` loads the `.env` file from the repository root and runs the server in watch mode, so it restarts when files change.
+
+When it's ready, you'll see this in your terminal: `Node.js web server listening at: http://localhost:8080`. The server defaults to port 8080 on `localhost`, and you can override them with the `PORT` and `HOSTNAME` environment variables.
+
+## Open the examples
+
+Go to [http://localhost:8080](http://localhost:8080). The server redirects the root path to `/client/index.html`, which is the entry point for the client examples.
+
+From there you can explore the demo apps for different payment methods, such as PayPal, Venmo, cards, Apple Pay, Google Pay, Fastlane, subscriptions and local payment methods.
+
+## Make a first test payment
+
+Now for the fun part. A one-time payment is the simplest flow: the page creates an order, you approve it, and then the order is captured.
+
+1. Open one of the one-time payment examples from the index page, such as PayPal.
+2. Click the payment button.
+3. Log in with a sandbox personal account from your Developer Dashboard and approve the payment. Sandbox accounts keep this safe, so no real money moves.
+
+Behind the scenes, the page calls the server's `POST /paypal-api/checkout/orders/create-order-for-one-time-payment` route to create the order. After you approve, it calls `POST /paypal-api/checkout/orders/:orderId/capture` to capture it.
+
+The server works out the order total from its own product catalog, which maps SKUs to prices, so the client can't change what you pay.
+
+## Troubleshooting
+
+- **The page doesn't load or the server won't start.** Make sure you ran `npm install` in `server/node` and started the server from that folder. The `prestart` step checks your Node version first, so read its output if it fails.
+- **Authentication errors from PayPal.** Check that `.env` sits at the repository root and that `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET` hold your sandbox app's values. The start script reads `../../.env` relative to `server/node`.
+- **Port 8080 is already in use.** Set the `PORT` environment variable to another value, then open that port instead.
+- **You need an HTTPS URL.** If you set `NGROK_AUTHTOKEN`, the server tries to open an ngrok tunnel and logs the secure URL.

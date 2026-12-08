@@ -1,0 +1,76 @@
+---
+title: "Add Fastlane"
+---
+
+This guide shows how to run and understand the Fastlane HTML sample for accelerated guest checkout with PayPal's v6 Web SDK.
+
+## What Fastlane does
+
+Checkout is where buyers give up, so the fewer fields they have to fill in, the better. The Fastlane sample shows you how that works. It's built with plain HTML, JavaScript and CSS, so there's no build process to wrestle with. [Vite](https://vite.dev/) is used locally to serve the files and proxy API requests.
+
+Here's what the sample covers:
+
+- **Email lookup:** You enter an email to check whether the buyer is a Fastlane member.
+- **Member experience:** Authenticated members can pick a shipping address and pay with a saved card.
+- **Guest experience:** Guests can enter card details and shipping info.
+- **Order creation:** The sample submits a PayPal order using the Fastlane payment token.
+- **Card testing info:** It links to PayPal's sandbox card testing documentation.
+
+### 3D Secure
+
+There's also an advanced sample that adds 3D Secure. It calls `sdkInstance.createFastlaneThreeDomainSecure()` after `getPaymentToken()`.
+
+1. `isEligible()` checks whether the card can be authenticated for the order amount.
+2. `show()` presents the challenge and resolves with `authenticationState`, `liabilityShift` and an enriched `nonce`.
+3. If the buyer authenticated and liability may shift to the issuer, the enriched `nonce` replaces the original token as the order's `singleUseToken`.
+
+The sample trusts the client-side result. That's fine for a demo, but in production you should also confirm the 3DS outcome (`liability_shift`, `enrollment_status`) in the Orders API response before fulfilling the order.
+
+To trigger 3DS in the sandbox, add Mastercard `5186459910794125` (any future expiry, CVV `123`) to your [Fastlane sandbox profile](https://fastlane.sandbox.paypal.com/), or enter it as a guest.
+
+## Sample structure
+
+The Fastlane sample ships two integrations. Start with the recommended one.
+
+| Sample | What it does |
+| --- | --- |
+| `src/recommended/index.html` | Looks up the buyer by email, renders the Fastlane member or guest experience, and creates an order. |
+| `src/advanced/threeDSecure/index.html` | Runs 3D Secure on the Fastlane payment token before the order is created. |
+
+
+
+Each sample folder contains these files:
+
+- `index.html`: the main HTML page for the demo.
+- `fastlaneSdkComponent.js`: loads the PayPal SDK and initializes Fastlane.
+- `fastlane.js`: handles Fastlane logic, UI updates and order creation (plus 3DS in the advanced sample).
+
+## Running the sample
+
+The sample needs two things running: the backend API server and the Fastlane demo itself. The backend matters because the demo's order requests go through it.
+
+1. Add your sandbox credentials to a `.env` file, as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`. The server uses these to authenticate to PayPal.
+
+   ```env
+   PAYPAL_SANDBOX_CLIENT_ID=your_paypal_sandbox_client_id
+   PAYPAL_SANDBOX_CLIENT_SECRET=your_paypal_sandbox_client_secret
+   ```
+
+2. Start the backend server from `server/node`. It runs on [http://localhost:8080](http://localhost:8080).
+
+   ```bash
+   cd server/node
+   npm install
+   npm start
+   ```
+
+3. In a second terminal, start the Fastlane sample from its folder, `client/components/fastlane/html`.
+
+   ```bash
+   npm install
+   npm start
+   ```
+
+4. Open [http://localhost:3000](http://localhost:3000) to see the Fastlane demo.
+
+Once it's up, try the recommended sample first, then the 3DS one with the sandbox card above.

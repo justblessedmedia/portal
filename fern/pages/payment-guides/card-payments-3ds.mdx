@@ -1,0 +1,93 @@
+---
+title: "Accept card payments with 3D Secure"
+---
+
+This guide shows how the sample integration handles card payments with the PayPal v6 Web SDK, including the single-use token route and the 3D Secure route.
+
+## Card flow overview
+
+Card payments in this sample follow the same shape as the other one-time payments. Your browser code talks to the sample Express server under `/paypal-api`, and the server talks to PayPal. Because the server holds your secret, the browser never sees it.
+
+Here are the pieces you'll work with:
+
+- **Browser-safe auth.** The browser gets a client ID and a client token from `GET /paypal-api/auth/browser-safe-client-id` and `GET /paypal-api/auth/browser-safe-client-token`. You use them to create the SDK instance with `window.paypal.createInstance`.
+- **Two card order routes.** The server has `POST /paypal-api/checkout/orders/create-order-for-card-with-single-use-token` and `POST /paypal-api/checkout/orders/create-order-for-card-one-time-payment-with-3ds`.
+- **A shared capture route.** Once the buyer has approved the payment, `POST /paypal-api/checkout/orders/:orderId/capture` finishes it.
+- **Card Fields in React.** In the React demo, card payments use the `card-fields` component, which the README describes as the advanced card payment UI. A separate `paypal-guest-payments` component provides the guest card button.
+
+Only the start of the server handler file was available when this page was written. The request bodies of the two card-specific routes are not shown here, so check the handler source for the exact fields.
+
+## Create the order
+
+Every card payment starts with an order, and creating it on the server keeps your amounts out of the buyer's hands. The sample's general one-time-payment handler is a good model for what the card routes build on.
+
+It validates the request body and fills in defaults, so an empty body still works:
+
+- `cart`: a list of `sku` and `quantity` pairs. Each `sku` must be in the product catalog, and quantity is 1 to 10.
+- `intent`: defaults to `CAPTURE`.
+- `currencyCode`: a three-letter code, defaulting to `USD`.
+
+
+
+The server works out the item totals itself from the catalog. It then builds the order and sends it to PayPal with a fresh `paypalRequestId`:
+
+```ts
+const orderRequestBody = {
+  intent,
+  purchaseUnits: [
+    {
+      amount: {
+        currencyCode,
+        value: totalAmount,
+        breakdown: {
+          itemTotal: { currencyCode: currencyCode, value: totalAmount },
+        },
+      },
+      items,
+    },
+  ],
+};
+
+const { result, statusCode } = await ordersController.createOrder({
+  body: orderRequestBody,
+  paypalRequestId: randomUUID(),
+  prefer: "return=minimal",
+});
+
+response.status(statusCode).json(result);
+```
+
+
+
+The response carries PayPal's status code and result straight back to the browser, so your client code can read the new order ID from it.
+
+## Single-use token flow
+
+Use this route when you want a card order tied to a single-use token. The server exposes it as `POST /paypal-api/checkout/orders/create-order-for-card-with-single-use-token`.
+
+The browser side collects the card details with the `card-fields` component, which you load in the SDK `components` list. In the React demo, `PayPalProvider` loads that component for you.
+
+The excerpts don't show how the single-use token is produced or passed to this route. For a working reference, look at the card demo apps in the `client` folder, which call the server's `/paypal-api` routes to create and capture orders.
+
+## 3DS flow
+
+3D Secure adds a buyer verification step before the card is charged. The server has a dedicated route for it: `POST /paypal-api/checkout/orders/create-order-for-card-one-time-payment-with-3ds`.
+
+The same handler file imports `OrdersCardVerificationMethod` from `@paypal/paypal-server-sdk`, the SDK type for card verification settings.
+
+The flow is:
+
+1. The browser asks the server to create the order through the 3DS route.
+2. The buyer completes the verification challenge in the browser.
+3. Your code decides, from the verification result, whether to capture the order.
+
+The excerpts don't show how the card sample handles step 2 or 3. The Google Pay 3DS sample, which has a similar flow, notes that its capture-on-result logic is an example only. Treat it as a starting point and write your own rules for when to capture.
+
+## Capture the order
+
+Capturing is the moment the money actually moves, so do it from your server once the order is approved (and, for 3DS, verified).
+
+- **Capture:** `POST /paypal-api/checkout/orders/:orderId/capture` captures the order with the ID you pass in the URL.
+- **Check status:** `GET /paypal-api/checkout/orders/:orderId` fetches the order, which is handy if you want to confirm its state before or after capturing.
+
+To try everything locally, add your sandbox credentials as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET` in your `.env` file, then start the server with `npm start` from `server/node`.
