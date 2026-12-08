@@ -1,0 +1,91 @@
+---
+title: "The v6 Web SDK and payment flow"
+---
+
+This page explains the SDK instance, payment sessions, server-side order creation, capture and the sandbox setup, and how the browser and the Express server split the work in these samples.
+
+## SDK instance and createInstance
+
+In the browser, the v6 Web SDK is reached through `window.paypal`, and the samples start from `window.paypal.createInstance`. `findEligibleMethods` and the session-creation methods are used from the instance this call produces.
+
+The instance needs a client ID. The server exposes `GET /paypal-api/auth/browser-safe-client-id` and `GET /paypal-api/auth/browser-safe-client-token` so browsers can obtain browser-safe values without ever seeing the server's secret.
+
+The React demo does this setup through `PayPalProvider` from `@paypal/react-paypal-js`. When mounted, the provider loads the core SDK script from PayPal's CDN and the component scripts listed in its `components` prop. It then creates an SDK instance with the provided `clientId` and shares it with child components through React Context.
+
+```tsx
+// src/App.tsx
+<PayPalProvider
+  clientId={clientId}
+  components={[
+    "paypal-payments",
+    "venmo-payments",
+    "paypal-guest-payments",
+    "paypal-subscriptions",
+    "card-fields",
+    "paypal-messages",
+    "applepay-payments",
+    "googlepay-payments",
+  ]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+
+
+The `components` prop selects which payment methods and features are loaded. For example, `paypal-payments` provides the PayPal and Pay Later buttons, `venmo-payments` the Venmo button, and `card-fields` the advanced card payment UI.
+
+## Payment sessions
+
+A payment session is the object the browser uses to run one payment method. The client code creates one with a method that is specific to the payment method, such as `createPayPalOneTimePaymentSession`, `createApplePayOneTimePaymentSession`, `createOxxopayOneTimePaymentSession`, `createPseOneTimePaymentSession` or `createNequiOneTimePaymentSession`. `createPayPalEditSavedPaymentSession` is used for editing saved payment methods.
+
+The local payment method samples follow one pattern. Each method has its own SDK component, eligibility key and session method, for example `afterpay-payments`, `afterpay` and `createAfterpayOneTimePaymentSession`.
+
+Which methods to offer is decided separately. The samples call `findEligibleMethods`, and the server also exposes `POST /paypal-api/payments/find-eligible-methods`.
+
+For the eligibility step, see [Checking eligible payment methods](/concepts/eligibility). (needs confirmation)
+
+## Order creation on the server
+
+Orders are created on the server, not in the browser. The server wraps the PayPal Server SDK, and the browser calls routes such as `POST /paypal-api/checkout/orders/create-order-for-one-time-payment`.
+
+The one-time payment handler accepts a request body with these fields:
+
+- `cart`: an array of `sku` and `quantity` entries, where each SKU must exist in the product catalog and quantity is 1 to 10.
+- `intent`: defaults to `CAPTURE`.
+- `currencyCode`: a three-letter code that defaults to `USD`.
+- `processingInstruction`, `returnUrl`, `cancelUrl` and `vaultId`: optional.
+
+The server computes item prices and the total from its own product catalog, so the browser sends SKUs and quantities rather than amounts. It then calls `createOrder` with a fresh random request ID and `return=minimal`, and sends the PayPal result and status code back to the browser.
+
+Other routes build orders for specific flows. The PayPal redirect variant adds a PayPal `experienceContext` with a `returnUrl` and `cancelUrl`. If the request omits them, they fall back to the request's referer and then to an example.com URL.
+
+Further order routes cover vaulting, shipping, and card payments with a single-use token or with 3DS.
+
+## Approval and capture
+
+After the browser creates the order and the buyer approves it through the payment session, the sample apps call the server to capture it.
+
+The server provides these order routes:
+
+- `POST /paypal-api/checkout/orders/:orderId/capture` captures an order.
+- `GET /paypal-api/checkout/orders/:orderId` fetches an order.
+- `POST /paypal-api/checkout/orders/:orderId/capture-ach-wallet` is a separate capture route.
+
+Two caveats from the samples:
+
+- The Google Pay 3DS sample states that its capture-on-result logic is an example only.
+- The saved payment methods sample notes that creating an order with a vault ID charges immediately.
+
+For a full walkthrough, see [Accept a PayPal one-time payment](/payment-guides/paypal-one-time-payment). (needs confirmation)
+
+## Sandbox environment
+
+The samples run against PayPal's sandbox. The server authenticates to PayPal with a sandbox client ID and secret supplied as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET` in a `.env` file.
+
+The React demo runs in sandbox mode, so transactions are completed with sandbox test accounts. Its Vite dev server proxies `/paypal-api` requests to the backend on port 8080.
+
+The local payment method samples list a sandbox buyer country and currency for each method, for example Australia and `AUD` for Afterpay.
+
+For credential setup, see [Credentials and client tokens](/getting-started/authentication) and [Run the samples locally](/getting-started/quickstart). (needs confirmation)

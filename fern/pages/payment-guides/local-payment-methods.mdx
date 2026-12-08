@@ -1,0 +1,78 @@
+---
+title: "Local payment methods"
+---
+
+This guide explains how the local payment method samples are laid out and how to adapt the shared template to methods such as Oxxo, PSE and Nequi for different countries and currencies.
+
+## How the sample apps are structured
+
+The local payment methods folder holds sample integrations for PayPal's local, or alternative, payment methods (APMs) built with the v6 Web SDK. Every sample follows the same structure and integration flow, so setup, architecture, the end-to-end flow and troubleshooting are documented once in a shared guide.
+
+Each method has its own runnable page, linked from that guide as `<method>Payments/html/src/index.html`. For example, Afterpay is at `afterpayPayments/html/src/index.html`.
+
+Many of these apps are near-identical templates. They differ mainly in a hardcoded test buyer country and currency, and they call the server's `/paypal-api` routes to create and capture orders.
+
+For the shared SDK concepts, see [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow). To set up the server, see [Run the samples locally](/getting-started/quickstart). (needs confirmation)
+
+## Country and currency requirements
+
+Each sample is tied to a sandbox buyer country and a currency. Five values are unique to each method: currency, buyer country, SDK component, eligibility key and session method.
+
+Examples from the supported methods table:
+
+| Method | Currency | Buyer country (sandbox) |
+| --- | --- | --- |
+| Afterpay | `AUD` | Australia (`AU`) |
+| Alipay | `USD` | China (`CN`) |
+| Boleto Bancario | `BRL` | Brazil (`BR`) |
+| Dragonpay | `PHP` | Philippines (`PH`) |
+| iDEAL | `EUR` | Netherlands (`NL`) |
+
+
+
+The samples use country and currency pairs such as BR/BRL, CO/COP and PH/PHP. These values are hardcoded test values.
+
+The country and currency for Oxxo, PSE and Nequi were not in the material this page was written from. Check the table in the shared guide for the exact values (needs confirmation).
+
+## Session creation examples
+
+Each sample creates its payment session with a method specific to that payment method, named after the method. The client exposes `createOxxopayOneTimePaymentSession`, `createPseOneTimePaymentSession` and `createNequiOneTimePaymentSession` for the three methods this page focuses on.
+
+Other session methods in the shared table show the same pattern:
+
+| Method | SDK component | Eligibility key | Session method |
+| --- | --- | --- | --- |
+| Afterpay | `afterpay-payments` | `afterpay` | `createAfterpayOneTimePaymentSession` |
+| Boleto Bancario | `boletobancario-payments` | `boletobancario` | `createBoletobancarioOneTimePaymentSession` |
+| Dragonpay | `dragonpay-payments` | `dragonpay` | `createDragonpayOneTimePaymentSession` |
+| iDEAL | `ideal-payments` | `ideal` | `createIdealOneTimePaymentSession` |
+
+
+
+The eligibility key is the value to look for when checking which methods a buyer can use. See [Checking eligible payment methods](/concepts/eligibility). (needs confirmation)
+
+## Adapting the template
+
+To adapt a sample to another local payment method, change the five values that are unique to each method:
+
+- Currency, to the one the method supports.
+- Buyer country, for sandbox testing.
+- SDK component, passed to the v6 Web SDK.
+- Eligibility key.
+- Session method.
+
+The samples pass the SDK component, eligibility key and session method to the v6 Web SDK. The currency and buyer country are the values used for sandbox testing.
+
+Because the apps are near-identical templates, the rest of the flow stays the same. The order is created through the server's `/paypal-api` routes, such as `/paypal-api/checkout/orders/create-order-for-one-time-payment`.
+
+## Known naming inconsistencies
+
+The three names for a method do not always follow one pattern. Check each one against the table instead of deriving it from the method name. Examples from the shared table:
+
+- Estonia Banks uses the component `estoniabank-payments`, the eligibility key `estonia_banks` and the session method `createEstoniaOneTimePaymentSession`.
+- Floa uses the eligibility key `floa_pay`.
+- BLIK Pay Later uses the component `blikpaylater-payments` and the eligibility key `blik_pay_later`.
+- DOKU's session method is `createDOKUOneTimePaymentSession`, and FIUU Cash's is `createFIUUOneTimePaymentSession`. Both use capitalized acronyms.
+- The Oxxo session method is spelled `createOxxopayOneTimePaymentSession`.
+
+Some sample apps, including the Boleto and Dragonpay code, reference fields by different SDK method names. If you copy from one of them, compare it with the shared table first.

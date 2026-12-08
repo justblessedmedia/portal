@@ -1,0 +1,43 @@
+---
+title: "TypeScript one-time payment sample"
+---
+
+This page describes where the TypeScript one-time payment sample sits in the repository and what it depends on, and it flags the details the available source material does not show.
+
+The excerpts available for this page do not include the TypeScript sample's own files. This page therefore describes only what the client folder's summary supports and marks the rest `(needs confirmation)`. For the underlying flow, see [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow).
+
+## Project layout
+
+The `client` folder holds per-payment-method demo apps, a TypeScript one-time-payment sample and a React prebuilt-pages demo.
+
+The sample is one of several client apps. Each client app calls the server's `/paypal-api` routes to create and capture orders.
+
+The exact folder path and file names of the TypeScript sample, and its build or start scripts, are not shown in the excerpts. (needs confirmation)
+
+For comparison, the React demo is a separate TypeScript app. Its checkout wrappers live in `src/paymentFlowCheckoutPages/`, and routing and SDK setup are in `src/App.tsx`. That layout describes the React demo, not the standalone TypeScript sample.
+
+## Typing the SDK
+
+The client folder's public surface is the browser global `window.paypal`, which exposes `createInstance`, `findEligibleMethods` and `createPayPalOneTimePaymentSession`.
+
+The excerpts do not show how the TypeScript sample declares types for this global or for the SDK instance and session objects. (needs confirmation) Do not assume the type names or declaration files used by the sample; read them in the sample's source.
+
+The React demo takes a different route. It uses TypeScript with the `@paypal/react-paypal-js` package, whose `PayPalProvider` loads the v6 SDK scripts and creates the SDK instance. See [React prebuilt pages](/payment-guides/react-prebuilt-pages) for that approach.
+
+## Walkthrough
+
+The sample follows the same client and server split as the other apps. The routes below are the ones the client folder lists for authentication and one-time orders. The sample's use of each is not confirmed from its own files. (needs confirmation)
+
+1. The browser obtains a browser-safe client ID and client token from `/paypal-api/auth/browser-safe-client-id` and `/paypal-api/auth/browser-safe-client-token`.
+2. The browser creates an SDK instance with `window.paypal.createInstance`.
+3. The browser can call `findEligibleMethods` to decide which payment options to show.
+4. A one-time payment session comes from `createPayPalOneTimePaymentSession`.
+5. The order is created through `/paypal-api/checkout/orders/create-order-for-one-time-payment`, and the client apps then capture it through the server.
+
+To run the sample, the server needs sandbox credentials in a `.env` file. Start it with `npm start` in `server/node` and open `localhost:8080`. See [Run the samples locally](/getting-started/quickstart) for the full steps. (needs confirmation)
+
+## Related pages
+
+- [Accept a PayPal one-time payment](/payment-guides/paypal-one-time-payment) - the same flow in the plain HTML and JavaScript sample
+- [Credentials and client tokens](/getting-started/authentication) - how browsers get a client ID and token
+- [Server routes and how the samples use them](/server/server-routes) - what each route does

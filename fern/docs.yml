@@ -1,0 +1,88 @@
+instances:
+- url: just-blessed-media-s-team.docs.buildwithfern.com
+title: PayPal v6 Web SDK Sample Integration
+colors:
+  accent-primary:
+    light: '#1F2937'
+    dark: '#E5E7EB'
+  background:
+    light: '#FFFFFF'
+    dark: '#0A0A0A'
+  border:
+    light: '#E5E7EB'
+    dark: '#1F2937'
+layout:
+  searchbar-placement: header
+navigation:
+- section: Getting started
+  slug: getting-started
+  contents:
+  - page: Overview
+    path: ./pages/getting-started/overview.mdx
+    slug: overview
+  - page: Run the samples locally
+    path: ./pages/getting-started/quickstart.mdx
+    slug: quickstart
+  - page: Credentials and client tokens
+    path: ./pages/getting-started/authentication.mdx
+    slug: authentication
+- section: Core concepts
+  slug: concepts
+  contents:
+  - page: The v6 Web SDK and payment flow
+    path: ./pages/concepts/v6-sdk-and-payment-flow.mdx
+    slug: v6-sdk-and-payment-flow
+  - page: Checking eligible payment methods
+    path: ./pages/concepts/eligibility.mdx
+    slug: eligibility
+  - page: Vault and saved payment methods
+    path: ./pages/concepts/vault-and-saved-payment-methods.mdx
+    slug: vault-and-saved-payment-methods
+- section: Payment method guides
+  slug: payment-guides
+  contents:
+  - page: Accept a PayPal one-time payment
+    path: ./pages/payment-guides/paypal-one-time-payment.mdx
+    slug: paypal-one-time-payment
+  - page: Accept card payments with 3D Secure
+    path: ./pages/payment-guides/card-payments-3ds.mdx
+    slug: card-payments-3ds
+  - page: Accept Venmo payments
+    path: ./pages/payment-guides/venmo.mdx
+    slug: venmo
+  - page: Accept Apple Pay
+    path: ./pages/payment-guides/apple-pay.mdx
+    slug: apple-pay
+  - page: Accept Google Pay
+    path: ./pages/payment-guides/google-pay.mdx
+    slug: google-pay
+  - page: Fastlane checkout
+    path: ./pages/payment-guides/fastlane.mdx
+    slug: fastlane
+  - page: Local payment methods
+    path: ./pages/payment-guides/local-payment-methods.mdx
+    slug: local-payment-methods
+  - page: Subscriptions
+    path: ./pages/payment-guides/subscriptions.mdx
+    slug: subscriptions
+  - page: Save and reuse a PayPal payment method
+    path: ./pages/payment-guides/saved-payment-methods-guide.mdx
+    slug: saved-payment-methods-guide
+  - page: Pay Later messaging
+    path: ./pages/payment-guides/pay-later-messaging.mdx
+    slug: pay-later-messaging
+  - page: React prebuilt pages
+    path: ./pages/payment-guides/react-prebuilt-pages.mdx
+    slug: react-prebuilt-pages
+  - page: TypeScript one-time payment sample
+    path: ./pages/payment-guides/typescript-one-time-payment.mdx
+    slug: typescript-one-time-payment
+- section: Sample server
+  slug: server
+  contents:
+  - page: Server routes and how the samples use them
+    path: ./pages/server/server-routes.mdx
+    slug: server-routes
+  - page: Errors and moving beyond the sample
+    path: ./pages/server/errors-and-production.mdx
+    slug: errors-and-production

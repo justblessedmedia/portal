@@ -1,0 +1,65 @@
+---
+title: "Checking eligible payment methods"
+---
+
+This page explains how the samples use findEligibleMethods and the server's find-eligible-methods route to decide which payment buttons to show a buyer.
+
+## Why check eligibility
+
+Not every payment method is available to every buyer. The local payment method samples are tied to a specific sandbox buyer country and currency, for example Afterpay with `AUD` and Australia (`AU`), or BLIK with `PLN` and Poland (`PL`).
+
+Some methods also depend on the buyer's device and origin. The Apple Pay demo needs Safari on a supported Apple device and an HTTPS origin.
+
+Asking PayPal which methods apply lets the page show only the buttons the buyer can use. The client code exposes this check as `findEligibleMethods`. `client`
+
+## Calling the server route
+
+The browser does not call PayPal directly for this check. The Express server exposes `POST /paypal-api/payments/find-eligible-methods`.
+
+The route handler does the following:
+
+- It passes the request body unchanged to the server's `findEligibleMethods` function.
+- It reads the `user-agent` header and validates it as a string, so the request must carry a user agent.
+- It responds with status 200 and the result as JSON.
+
+```ts
+const result = await findEligibleMethods({
+  body: request.body,
+  userAgent: z.string().parse(request.get("user-agent")),
+});
+
+response.status(200).json(result);
+```
+
+
+
+The excerpts do not show the fields the request body must contain. Check the client sample for the method you are integrating to see the body it sends.
+
+## Reading the result
+
+The route returns whatever the server's `findEligibleMethods` function produces, serialized as JSON. The exact shape of that result is not shown in the source material for this page (needs confirmation).
+
+Each local payment method sample is described with an eligibility key. The key identifies the method in the eligibility check, and each sample passes it to the v6 Web SDK. Some examples from the table:
+
+| Payment method | Eligibility key |
+| -------------- | --------------- |
+| Afterpay | `afterpay` |
+| BLIK Pay Later | `blik_pay_later` |
+| Estonia Banks | `estonia_banks` |
+| Floa | `floa_pay` |
+
+
+
+The keys do not always match the SDK component name. Floa uses the key `floa_pay` and the component `floa-payments`.
+
+## Showing and hiding buttons
+
+Once you know a method is eligible, create its payment session and render its button. The local payment method README pairs each eligibility key with a session method, for example `afterpay` with `createAfterpayOneTimePaymentSession` and `blik_pay_later` with `createBlikPayLaterOneTimePaymentSession`.
+
+Load only the SDK components you need. In the React sample, `PayPalProvider` takes a `components` list that decides which payment methods and features the SDK loads, such as `paypal-payments`, `venmo-payments` and `applepay-payments`.
+
+For the full flow around a session, see the pages below. (needs confirmation)
+
+- [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow) - SDK instance, sessions, orders and capture
+- [Local payment methods](/payment-guides/local-payment-methods) - adapting the shared sample template
+- [Server routes and how the samples use them](/server/server-routes) - which route each example calls

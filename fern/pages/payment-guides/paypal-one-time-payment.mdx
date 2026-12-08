@@ -1,0 +1,79 @@
+---
+title: "Accept a PayPal one-time payment"
+---
+
+This guide walks through a PayPal checkout in the v6 Web SDK samples: the server creates an order, the browser creates a payment session, the buyer approves, and the server captures the order.
+
+The samples split the work between the browser and the Express server. The browser calls the server's `/paypal-api` routes to create and capture orders. The server wraps the PayPal Server SDK to do the actual order calls.
+
+For the underlying concepts, see [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow). To run the samples first, see [Run the samples locally](/getting-started/quickstart). (needs confirmation)
+
+## Create the order on the server
+
+The order is created by the sample server, not the browser. The route for a standard one-time payment is `POST /paypal-api/checkout/orders/create-order-for-one-time-payment`.
+
+The request body is validated with a schema. All fields are optional and have defaults:
+
+- `cart`: an array of `{ sku, quantity }` items. The sku must exist in the product catalog, and quantity is an integer from 1 to 10. If omitted, a default cart of two products is used.
+- `intent`: defaults to capture.
+- `currencyCode`: a three-letter code, defaulting to `USD`.
+- `processingInstruction`, `returnUrl`, `cancelUrl` and `vaultId`: optional.
+
+The server does not trust an amount from the browser. It looks up each item's price in the product catalog and computes the total from the cart. It then builds a single purchase unit with the amount, an item-total breakdown and the line items, and calls `createOrder` on the PayPal Server SDK with a random request ID and `return=minimal`. The response status and result are passed back to the browser.
+
+A browser call to this route looks like the following. The cart contents are placeholders; use SKUs from the sample product catalog. (needs confirmation)
+
+```javascript
+const response = await fetch(
+  "/paypal-api/checkout/orders/create-order-for-one-time-payment",
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      cart: [{ sku: "YOUR_SKU", quantity: 1 }],
+      currencyCode: "USD",
+    }),
+  },
+);
+const order = await response.json();
+```
+
+The route and its body shape come from. The sample client's own request code was not among the excerpts reviewed, so check the PayPal sample under `client` for the exact call it makes (needs confirmation).
+
+## Create the payment session
+
+Before creating a session, the browser needs an SDK instance. The client samples create it with `window.paypal.createInstance`, using a browser-safe client ID and client token from `GET /paypal-api/auth/browser-safe-client-id` and `GET /paypal-api/auth/browser-safe-client-token`. See [Credentials and client tokens](/getting-started/authentication).
+
+The samples then call `findEligibleMethods` to decide which buttons to show. See [Checking eligible payment methods](/concepts/eligibility).
+
+The PayPal payment session comes from `createPayPalOneTimePaymentSession` on the SDK instance. The React demo loads the `paypal-payments` component for PayPal and Pay Later buttons. The exact session options and callback names are in the PayPal sample code under `client` (needs confirmation).
+
+## Start the payment and handle approval
+
+The session is started from the PayPal button's click handler. At that point the browser asks the server for an order, as in the previous section, and gives the order ID to the session (needs confirmation). The buyer then approves the payment in PayPal. The sample's approval callback is where it calls the capture route.
+
+## Capture the order
+
+Capture happens on the server. The sample server exposes `POST /paypal-api/checkout/orders/:orderId/capture` for this, and `GET /paypal-api/checkout/orders/:orderId` to read an order.
+
+Orders are created with the capture intent by default, so the capture route is what completes the payment after approval.
+
+```javascript
+const captureResponse = await fetch(
+  `/paypal-api/checkout/orders/${orderId}/capture`,
+  { method: "POST" },
+);
+const captureResult = await captureResponse.json();
+```
+
+The route path comes from. The capture handler itself was not shown in the excerpts, so the response shape is not described here (needs confirmation).
+
+## Redirect and shipping variants
+
+The server offers extra order-creation routes for variations on the basic flow:
+
+- `POST /paypal-api/checkout/orders/create-order-for-paypal-one-time-payment-with-redirect` is for a redirect-style PayPal flow. The related handler in the excerpt adds a PayPal payment source with an experience context: a return URL, a cancel URL, a "continue" user action and no shipping. The URLs come from the request body, then the `Referer` header, then an `example.com` placeholder.
+- `POST /paypal-api/checkout/orders/create-order-for-one-time-payment-with-shipping` is for orders that involve shipping. Its handler was not in the excerpts, so its details are not covered here (needs confirmation).
+- `POST /paypal-api/checkout/orders/create-order-for-paypal-one-time-payment-with-vault` is for a one-time payment that also involves the vault. See [Vault and saved payment methods](/concepts/vault-and-saved-payment-methods) and [Save and reuse a PayPal payment method](/payment-guides/saved-payment-methods-guide).
+
+For a typed version of the one-time flow, see [TypeScript one-time payment sample](/payment-guides/typescript-one-time-payment). For the React equivalent, see [React prebuilt pages](/payment-guides/react-prebuilt-pages). (needs confirmation)

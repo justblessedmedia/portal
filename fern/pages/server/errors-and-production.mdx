@@ -1,0 +1,63 @@
+---
+title: "Errors and moving beyond the sample"
+---
+
+This page describes what the sample Express server leaves out, so you know what to add before using its patterns in a production integration.
+
+## Error behaviour in the sample
+
+The server registers a single error-handling middleware, `errorMiddleware`, after all routes and static handlers. `app.use(errorMiddleware)` is the last `app.use` call in `server/node/src/server.ts`.
+
+The shown excerpts do not include the middleware's source or the route handlers, so what status codes and bodies it returns for a failed PayPal call (needs confirmation). The README excerpt documents only success responses such as `200 OK` and `201 Created`.
+
+One error path is visible. If `NGROK_AUTHTOKEN` is set and the optional ngrok tunnel fails to connect, the error is caught and logged with `console.error`, and the server keeps running.
+
+Before production, read `errorMiddleware` and the route handlers. Decide what your clients should see when order creation, capture or vault calls fail. (needs confirmation)
+
+## Missing caller authentication
+
+`server/node/src/routes/index.ts` attaches each `/paypal-api` handler directly to the router. No authentication or authorization middleware is registered for any route.
+
+The app-level setup in `server.ts` adds only these middleware, in order:
+
+- `crossOriginOpenerPolicyMiddleware`
+- `cors()` with no options
+- `express.json()`
+
+
+
+Anyone who can reach the server can therefore call routes such as the client token, create-order, capture and vault routes. The client token route returns a short-lived token and the client ID route returns the Client ID from the `.env` file.
+
+Add your own caller authentication and decide which origins may call the API. How to do that depends on your application, and the sample does not provide it. (needs confirmation)
+
+For how the server itself authenticates to PayPal, see [Credentials and client tokens](/getting-started/authentication). (needs confirmation)
+
+## Sandbox to live
+
+The README only walks through sandbox setup. You create a sandbox application, copy its Client ID and Secret into `.env` as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`, and run the server locally.
+
+The excerpts do not show how the server chooses between PayPal's sandbox and live environments, or any live credential variable names (needs confirmation). Check the server's PayPal client setup before going live.
+
+What the server's `package.json` shows for running outside development:
+
+- `build` compiles the TypeScript with `tsc`.
+- `start-production` runs `NODE_ENV=production node dist/src/server.js`.
+- `start` loads `../../.env` through `dotenvx`, while `start-production` does not, so provide credentials to the process some other way.
+
+
+
+The server reads these optional environment variables: `PORT` (default `8080`), `HOSTNAME` (default `localhost`), `CLIENT_STATIC_DIRECTORY` and `WELL_KNOWN_STATIC_DIRECTORY`.
+
+The ngrok tunnel starts only when `NGROK_AUTHTOKEN` is set. `@ngrok/ngrok` is listed under `devDependencies`.
+
+The server also serves the demo client and the `.well-known` directory as static files. Remove or replace them if your production server should expose only the API.
+
+## Hardcoded values to replace
+
+- **Product catalog.** SKUs and prices live in `src/productCatalog.ts` as a `PRODUCT_CATALOG` record, with sample entries priced at `"100.00"`. The server looks up prices there when creating orders, so the client cannot set them. Replace it with your real catalog source and keep the server-side price lookup.
+- **Currency.** The `create-order-for-one-time-payment` route uses USD with a fixed amount unless the request supplies a cart and `currencyCode`. The vault and PayPal order routes are also described as using USD.
+- **Redirect URLs.** The redirect order route sets return and cancel URLs for full-page redirect. Replace them with your own pages.
+- **Host and port.** The defaults are `localhost` and `8080`.
+- **Sandbox credentials.** The `.env` file holds sandbox credentials, as covered in the previous section.
+
+For the full list of routes these values affect, see [Server routes and how the samples use them](/server/server-routes). (needs confirmation)

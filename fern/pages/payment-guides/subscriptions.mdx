@@ -1,0 +1,60 @@
+---
+title: "Subscriptions"
+---
+
+This guide shows how the sample server lists its product catalog and creates a PayPal subscription through the billing route, and where the client fits in.
+
+## Product catalog
+
+The server exposes `GET /paypal-api/products`, which is handled by `getProductsRouteHandler`. It reads every product from the sample's product catalog with `getAllProducts()` and returns them as JSON with a 200 status.
+
+The products route is the sample's own catalog. It is separate from the PayPal catalog product that the server creates for a subscription plan, described in the next section.
+
+## Create a subscription
+
+The browser calls `POST /paypal-api/billing/create-subscription`, which is handled by `createSubscriptionRouteHandler`.
+
+The handler works in these steps:
+
+1. It reads the plan ID from the `PAYPAL_SUBSCRIPTION_PLAN_ID` environment variable.
+2. If that variable is not set, it creates a monthly billing plan on the fly and uses the new plan's ID. If the plan has no ID, it throws "Failed to create subscription billing plan".
+3. It calls `createSubscription` on the Server SDK's `SubscriptionsController` with `{ planId }`, `prefer: "return=minimal"` and a random UUID as the PayPal request ID.
+4. It responds with the status code and result returned by PayPal.
+
+```ts
+const { result, statusCode } =
+  await subscriptionsController.createSubscription({
+    body: { planId },
+    prefer: "return=minimal",
+    paypalRequestId: randomUUID(),
+  });
+
+response.status(statusCode).json(result);
+```
+
+
+
+### The default billing plan
+
+When no plan ID is configured, the server first creates a catalog product with `createSubscriptionProduct`, named "Sample Subscription Product", of type `SERVICE` and category `SOFTWARE`.
+
+It then creates an active plan named "Sample Monthly Plan" with these settings:
+
+- One regular billing cycle that repeats every 1 month, with `totalCycles` set to `0`.
+- A fixed price of `9.99` in `USD`.
+- `autoBillOutstanding` set to `true`.
+- A setup fee of `0.00` USD.
+- A `paymentFailureThreshold` of `3`.
+
+To reuse an existing plan instead of creating a new one on each request, set `PAYPAL_SUBSCRIPTION_PLAN_ID`.
+
+## Client flow
+
+The client folder holds a subscriptions demo among its per-payment-method apps. Each app calls the server's `/paypal-api` routes. `client` (needs confirmation)
+
+The React prebuilt-pages demo loads subscription support by listing the `paypal-subscriptions` component, which provides subscription buttons, in the `components` prop of `PayPalProvider`.
+
+In outline, the browser asks the server to create a subscription through `POST /paypal-api/billing/create-subscription` and receives the PayPal result.
+
+- [React prebuilt pages](/payment-guides/react-prebuilt-pages) - the React demo that includes subscriptions
+- [Server routes and how the samples use them](/server/server-routes) - which route each client example calls

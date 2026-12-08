@@ -1,0 +1,71 @@
+---
+title: "Accept Google Pay"
+---
+
+This guide covers how the sample repository sets up Google Pay with the PayPal v6 Web SDK, how the order and payment flow works, and why the 3DS capture logic in the sample is only an example.
+
+The source material for this page shows the Google Pay sample only in part. The Google Pay HTML app's own code was not included, so the guide states what the sources confirm and points out where you need to read the sample itself. (needs confirmation)
+
+## Setup
+
+The repository's React demo lists Google Pay among its supported payment methods.
+
+To use Google Pay there, include the `googlepay-payments` component in the `components` prop of `PayPalProvider`. The README describes that component as providing the Google Pay button and one-time payment session support.
+
+```tsx
+<PayPalProvider
+  clientId={clientId}
+  components={[
+    "paypal-payments",
+    "applepay-payments",
+    "googlepay-payments",
+  ]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+This snippet is trimmed from the README's `src/App.tsx` example, which lists more components.
+
+To run the sample locally:
+
+- Put your sandbox credentials in the `.env` file as `PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`.
+- Start the backend from `server/node` with `npm install` and `npm start`. The backend listens on port 8080.
+- To run the React demo, start it in a second terminal from `client/prebuiltPages/react` with `npm install` and `npm start`. It is served at `http://localhost:3000`, and its Vite dev server proxies `/paypal-api` requests to the backend.
+
+The React README also has a "Google Pay Requirements" list. The excerpt available here cuts off at "Chrome or another", so read the full README for the browser and account requirements.
+
+For how browsers get a client ID and client token, see [Credentials and client tokens](/getting-started/authentication). (needs confirmation)
+
+## Payment flow
+
+The client apps in the repository call the server's `/paypal-api` routes to create and capture orders.
+
+The flow has these parts:
+
+1. The browser loads the SDK with the `googlepay-payments` component. In the React demo, `PayPalProvider` does this and creates the SDK instance from the `clientId`.
+2. When the buyer pays, the client asks the server to create an order with `POST /paypal-api/checkout/orders/create-order-for-one-time-payment`.
+3. The server builds the order from a cart of product SKUs and quantities. If you send no body, it uses a default cart, the `USD` currency and the `CAPTURE` intent.
+4. The server creates the order through the PayPal Server SDK's `OrdersController` and returns the result with the PayPal status code.
+
+The supplied material does not show the Google Pay session method name or the Google Pay payment-data configuration (needs confirmation). Take them from the Google Pay sample under `client/components`. For the general session model, see [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow).
+
+## 3DS example and its caveat
+
+The Google Pay sample includes a 3DS flow. The repository's notes say the sample explicitly marks its capture-on-result logic as an example only.
+
+Treat that logic as illustrative:
+
+- Do not copy the "capture once the 3DS result comes back" step into production as written. (needs confirmation)
+- Decide for yourself how your integration handles each 3DS outcome before it captures. (needs confirmation)
+
+The server also exposes a card-specific route, `POST /paypal-api/checkout/orders/create-order-for-card-one-time-payment-with-3ds`. The excerpts do not show whether the Google Pay sample uses this route (needs confirmation). For the card flow, see [Accept card payments with 3D Secure](/payment-guides/card-payments-3ds).
+
+## Capture
+
+After the order is approved, the client asks the server to capture it with `POST /paypal-api/checkout/orders/:orderId/capture`.
+
+Orders created by the one-time payment route default to the `CAPTURE` intent, so capturing completes the charge.
+
+The same capture route serves the other sample apps, and `GET /paypal-api/checkout/orders/:orderId` retrieves an order. For what the server does not cover, see [Errors and moving beyond the sample](/server/errors-and-production).

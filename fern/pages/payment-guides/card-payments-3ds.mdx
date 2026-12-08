@@ -1,0 +1,64 @@
+---
+title: "Accept card payments with 3D Secure"
+---
+
+This guide outlines how the sample repository takes card payments with Card Fields, a single-use token and a 3D Secure order route, and notes where the available sources stop.
+
+The excerpts available for this page do not include the card sample's client code or the card-specific route handlers. Anything the sources do not show is marked `(needs confirmation)`. Check it against the card demo under the client folder before you copy the flow.
+
+## Card fields setup
+
+Card payments in the v6 Web SDK use the `card-fields` component. The React sample lists it among the components `PayPalProvider` loads, described as "Card Fields (advanced card payment UI)".
+
+```tsx
+<PayPalProvider
+  clientId={clientId}
+  components={["card-fields"]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+The snippet above is trimmed from the README's `src/App.tsx` example, which loads several components at once.
+
+In the plain HTML/JS apps, the SDK instance comes from `window.paypal.createInstance`. The browser gets its client ID and client token from the server routes `GET /paypal-api/auth/browser-safe-client-id` and `GET /paypal-api/auth/browser-safe-client-token`.
+
+The card session method and the field-rendering calls are not shown in the available excerpts `(needs confirmation)`.
+
+## Creating the order with a single-use token
+
+The server exposes a dedicated route for card orders that use a single-use token: `POST /paypal-api/checkout/orders/create-order-for-card-with-single-use-token`.
+
+The orders handler file uses the PayPal Server SDK `OrdersController` to create orders. It builds each order from a validated cart and a currency code (default `USD`), and it calls `createOrder` with a generated request ID.
+
+The shared one-time-payment schema in that file accepts these fields:
+
+- `cart`: an array of `sku` and `quantity` entries, with quantity from 1 to 10.
+- `intent`: defaults to capture.
+- `currencyCode`: a three-character code, default `USD`.
+- Optional `processingInstruction`, `returnUrl`, `cancelUrl` and `vaultId`.
+
+Whether the card route uses this schema, how the single-use token is obtained in the browser, and how it is placed in the order request are not visible in the excerpts `(needs confirmation)`.
+
+## 3DS flow
+
+For 3D Secure, the server has a separate route: `POST /paypal-api/checkout/orders/create-order-for-card-one-time-payment-with-3ds`.
+
+The handler file imports `OrdersCardVerificationMethod` and `StoreInVaultInstruction` from `@paypal/paypal-server-sdk`.
+
+The excerpts do not show how the 3DS route sets the verification method, or how the browser handles the authentication challenge and its result `(needs confirmation)`. For a documented 3DS example in the same sample set, see [Accept Google Pay](/payment-guides/google-pay).
+
+## Capturing the result
+
+After the buyer completes the card payment, and 3DS where it applies, the client captures the order through `POST /paypal-api/checkout/orders/:orderId/capture`.
+
+`GET /paypal-api/checkout/orders/:orderId` retrieves an order.
+
+The Google Pay 3DS sample states that its capture-on-result logic is an example only, so treat any capture logic in the 3DS samples as reference code, not production rules.
+
+## Next steps
+
+- [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow) - how sessions, orders and capture fit together
+- [Server routes and how the samples use them](/server/server-routes) - which route each client example calls
+- [Errors and moving beyond the sample](/server/errors-and-production) - what to add before production

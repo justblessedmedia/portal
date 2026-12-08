@@ -1,0 +1,72 @@
+---
+title: "Accept Apple Pay"
+---
+
+This guide covers the Apple Pay sample for the PayPal v6 Web SDK: the account and environment setup, the one-time payment session, order creation with vault, and capture.
+
+## Prerequisites
+
+The Apple Pay sample lets merchants offer Apple Pay on Safari browsers and iOS devices using the v6 Web SDK.
+
+Set up the following before you run it:
+
+- **A PayPal sandbox app with Apple Pay enabled.** In the PayPal developer dashboard under **Apps & Credentials**, create a Merchant app on the Sandbox account. Then enable **Features** -> **Accept payments** -> **Apple Pay** and click **Save Changes**. Note the Client ID and Secret for the `.env` file.
+- **An Apple Developer Program membership.** Without it you can click the button and open the pay sheet, but you cannot process payments.
+- **An Apple sandbox tester account.** Create one following Apple's sandbox testing instructions, and do not enable two-factor authentication. Sign into the sandbox iCloud account on your Apple device, verify the email address, and add a sandbox test card to your Apple Pay Wallet.
+- **An HTTPS origin.** Apple Pay only works over HTTPS, so the sample uses an ngrok tunnel from a public HTTPS URL to your local server. This needs a free ngrok account and its authtoken.
+
+The React prebuilt-pages demo lists the same requirements for Apple Pay: Safari on a supported Apple device, an HTTPS origin, Apple Pay merchant/domain setup for the testing domain, and Apple Pay JS loaded in `index.html`.
+
+```html
+<script
+  crossorigin
+  src="https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js"
+></script>
+```
+
+
+
+For the server credentials (`PAYPAL_SANDBOX_CLIENT_ID` and `PAYPAL_SANDBOX_CLIENT_SECRET`) and how to start the server, see [Run the samples locally](/getting-started/quickstart).
+
+## Create the Apple Pay session
+
+The sample follows this flow: initialize the PayPal Web SDK with the Apple Pay component, configure the Apple Pay payment request, then handle Apple Pay merchant validation and payment authorization.
+
+The session itself comes from `createApplePayOneTimePaymentSession`, which the client apps call on the SDK instance created with `window.paypal.createInstance`.
+
+The SDK component for Apple Pay is `applepay-payments`. In the React demo it provides the Apple Pay button and one-time payment session support, and you list it in the `components` prop of `PayPalProvider`.
+
+```tsx
+<PayPalProvider
+  clientId={clientId}
+  components={[
+    "paypal-payments",
+    "applepay-payments",
+  ]}
+  pageType="checkout"
+>
+  <RouterProvider router={router} />
+</PayPalProvider>
+```
+
+This is a shortened version of the provider setup in the React demo's `src/App.tsx`, which loads more components.
+
+The browser gets the client ID and a client token from `/paypal-api/auth/browser-safe-client-id` and `/paypal-api/auth/browser-safe-client-token`. See [Credentials and client tokens](/getting-started/authentication).
+
+The session code is not reproduced here. Read the HTML sample under `client/components/applepayPayments` for the full payment request and authorization handlers.
+
+## Order creation with vault
+
+The sample server exposes `POST /paypal-api/checkout/orders/create-order-for-apple-pay-one-time-payment-with-vault`, which the Apple Pay sample uses to create an order that also vaults the payment method.
+
+The order routes share a request schema that accepts a cart of SKUs and quantities, an `intent` that defaults to capture, a three-letter `currencyCode` that defaults to `USD`, and an optional `vaultId`. The server computes the order total from its product catalog.
+
+The Apple Pay handler itself falls outside the excerpt I was given, so the vault-specific order fields are not described here. For how vaulted methods are stored and reused, see [Vault and saved payment methods](/concepts/vault-and-saved-payment-methods). (needs confirmation)
+
+The client samples note that creating an order with a vault ID charges immediately.
+
+## Capture
+
+After the buyer authorizes payment in the Apple Pay sheet, the server captures the order with `POST /paypal-api/checkout/orders/:orderId/capture`.
+
+For the general order-and-capture flow, see [The v6 Web SDK and payment flow](/concepts/v6-sdk-and-payment-flow). For all routes the samples call, see [Server routes and how the samples use them](/server/server-routes). (needs confirmation)
